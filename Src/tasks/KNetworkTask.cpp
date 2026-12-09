@@ -3,22 +3,24 @@
 #include "KNetworkManager.h"
 
 #include "esp_log.h"
-#include "esp_rom_crc.h"
 #include "freertos/task.h"
 #include <algorithm>
 #include <cinttypes>
-#include <limits>
+#include <cstring>
 
 namespace
 {
 constexpr const char *kNetworkTaskTag = "KNetworkTask";
-}
+constexpr const char *kUDPServerIp = "10.10.16.172";
+constexpr std::uint16_t kUDPServerPort = 9900;
+} // namespace
 
 namespace KDrone
 {
 std::atomic<bool> KNetworkTask::isStarted{false};
 std::atomic<bool> KNetworkTask::isStopRequested{false};
 FrameQueues KNetworkTask::frameQueues{};
+std::array<std::uint8_t, FramePacket::kMaxDatagramBytes> KNetworkTask::txBuffer{};
 
 esp_err_t KNetworkTask::start(const FrameQueues &queues)
 {
@@ -46,69 +48,124 @@ esp_err_t KNetworkTask::start(const FrameQueues &queues)
 
 void KNetworkTask::end() noexcept { isStopRequested.store(true); }
 
-esp_err_t KNetworkTask::crc32(const Frame &frame, std::uint32_t &outCrc32) noexcept
-{
-    outCrc32 = 0;
-    if (frame.data == nullptr || frame.metadata.pixelFormat != PIXFORMAT_JPEG)
-    {
-        return ESP_ERR_INVALID_ARG;
-    }
-    if (frame.metadata.payloadSize == 0 || frame.metadata.payloadSize > std::numeric_limits<std::uint32_t>::max())
-    {
-        return ESP_ERR_INVALID_SIZE;
-    }
-
-    // 이 API는 시작과 끝의 반전을 내부에서 처리하므로 초기 인자는 0입니다.
-    // JPEG 원본 바이트에 대해 프레임당 한 번 계산하며 Header는 포함하지 않습니다.
-    outCrc32 = esp_rom_crc32_le(0, frame.data, static_cast<std::uint32_t>(frame.metadata.payloadSize));
-    return ESP_OK;
-}
-
-esp_err_t KNetworkTask::constructPacket(const struct Frame &frame, struct FramePacket &outPacket) noexcept
+esp_err_t KNetworkTask::constructPacket(const struct Frame &frame, struct FramePacket &outPacket,
+                                        std::uint8_t chunkIndex) noexcept
 {
     outPacket = {};
     const FrameMetadata &metadata = frame.metadata;
-    if (frame.data == nullptr || metadata.pixelFormat != PIXFORMAT_JPEG || metadata.accquiredAtUs < 0)
+    if (frame.data == nullptr || metadata.pixelFormat != PIXFORMAT_JPEG)
     {
         return ESP_ERR_INVALID_ARG;
     }
-    if (metadata.payloadSize == 0 || metadata.payloadSize > std::numeric_limits<std::uint32_t>::max())
+    constexpr std::size_t chunkCapacity = FramePacket::kMaxChunkBytes;
+    constexpr std::size_t maxFrameSize = chunkCapacity * FrameHeader::kMaxChunkCount;
+    if (metadata.payloadSize == 0 || metadata.payloadSize > maxFrameSize)
     {
         return ESP_ERR_INVALID_SIZE;
     }
 
     FramePacket packet{};
     FrameHeader &header = packet.header;
-    const std::size_t chunkSize = header.chunkSize;
-    if (chunkSize == 0)
+    const std::size_t chunkCount = 1 + (metadata.payloadSize - 1) / chunkCapacity;
+    if (chunkIndex >= chunkCount)
+    {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    const std::size_t offset = static_cast<std::size_t>(chunkIndex) * chunkCapacity;
+    header.frameId = static_cast<std::uint16_t>(metadata.frameId);
+    header.chunkIndex = chunkIndex;
+    header.chunkCount = static_cast<std::uint8_t>(chunkCount);
+    header.chunkSize = static_cast<std::uint16_t>(std::min(metadata.payloadSize - offset, chunkCapacity));
+    // 공통 payload는 프레임 Header와 실제 JPEG 조각을 모두 포함합니다.
+    packet.commonHeader.payloadSize = FrameHeader::kSerializedSize + header.chunkSize;
+
+    // JPEG를 복사하지 않고 요청한 조각의 시작 위치를 참조합니다.
+    packet.data = frame.data + offset;
+    outPacket = packet;
+    return ESP_OK;
+}
+
+esp_err_t KNetworkTask::serializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
+                                        std::size_t &outSize) noexcept
+{
+    outSize = 0;
+    const FrameHeader &header = packet.header;
+    if (buffer == nullptr || packet.data == nullptr)
+    {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (header.chunkCount == 0 || header.chunkIndex >= header.chunkCount || header.chunkSize == 0 ||
+        header.chunkSize > FramePacket::kMaxChunkBytes ||
+        packet.commonHeader.payloadSize != FrameHeader::kSerializedSize + header.chunkSize)
     {
         return ESP_ERR_INVALID_SIZE;
     }
-    const std::size_t chunkCount = 1 + (metadata.payloadSize - 1) / chunkSize;
-    if (chunkCount > std::numeric_limits<std::uint16_t>::max())
+    const std::size_t packetSize = KCommonHeader::kSerializedSize + packet.commonHeader.payloadSize;
+    if (packetSize > capacity || packetSize > FramePacket::kMaxDatagramBytes)
     {
         return ESP_ERR_INVALID_SIZE;
     }
 
-    header.headerSize = FrameHeader::kSerializedSize;
-    header.frameId = metadata.frameId;
-    header.timestampUs = static_cast<std::uint64_t>(metadata.accquiredAtUs);
-    header.frameSize = static_cast<std::uint32_t>(metadata.payloadSize);
-    header.chunkIndex = 0;
-    header.chunkCount = static_cast<std::uint16_t>(chunkCount);
-    header.payloadSize = static_cast<std::uint16_t>(std::min(metadata.payloadSize, chunkSize));
+    const auto write16 = [buffer](std::size_t offset, std::uint16_t value)
+    {
+        buffer[offset] = static_cast<std::uint8_t>(value >> 8);
+        buffer[offset + 1] = static_cast<std::uint8_t>(value);
+    };
+    write16(0, packet.commonHeader.magic);
+    write16(2, packet.commonHeader.messageId);
+    const std::uint32_t payloadSize = packet.commonHeader.payloadSize;
+    buffer[4] = static_cast<std::uint8_t>(payloadSize >> 24);
+    buffer[5] = static_cast<std::uint8_t>(payloadSize >> 16);
+    buffer[6] = static_cast<std::uint8_t>(payloadSize >> 8);
+    buffer[7] = static_cast<std::uint8_t>(payloadSize);
+    write16(8, header.frameId);
+    buffer[10] = static_cast<std::uint8_t>((header.chunkIndex << 4) | header.chunkCount);
+    write16(11, header.chunkSize);
+    constexpr std::size_t jpegOffset = KCommonHeader::kSerializedSize + FrameHeader::kSerializedSize;
+    std::memcpy(buffer + jpegOffset, packet.data, header.chunkSize);
+    outSize = packetSize;
+    return ESP_OK;
+}
 
-    // 픽셀 형식을 검사했으므로 codec은 FrameHeader 기본값인 JPEG(1)을 사용합니다.
-    // streamId는 Frame에 없으므로 기본값 0을 유지합니다. 세션 생성 시 별도로 설정해야 합니다.
-    const esp_err_t result = crc32(frame, header.frameCrc32);
+esp_err_t KNetworkTask::sendFrame(KNetworkManager &manager, const Frame &frame) noexcept
+{
+    FramePacket packet{};
+    esp_err_t result = constructPacket(frame, packet);
     if (result != ESP_OK)
     {
         return result;
     }
-
-    // JPEG를 복사하지 않고 첫 조각의 시작 위치를 참조합니다.
-    packet.data = frame.data;
-    outPacket = packet;
+    const std::uint8_t chunkCount = packet.header.chunkCount;
+    for (std::uint8_t index = 0; index < chunkCount; ++index)
+    {
+        if (isStopRequested.load() || !manager.isUDPReady())
+        {
+            return ESP_ERR_INVALID_STATE;
+        }
+        if (index != 0)
+        {
+            result = constructPacket(frame, packet, index);
+            if (result != ESP_OK)
+            {
+                return result;
+            }
+        }
+        std::size_t packetSize = 0;
+        result = serializePacket(packet, txBuffer.data(), txBuffer.size(), packetSize);
+        if (result != ESP_OK)
+        {
+            return result;
+        }
+        result = manager.Send(txBuffer.data(), packetSize);
+        if (result != ESP_OK)
+        {
+            // 일부 조각만 보낸 프레임은 수신 측에서 시간 초과 후 폐기합니다.
+            return result;
+        }
+    }
+    ESP_LOGD(kNetworkTaskTag, "frame sent: id=%" PRIu32 " bytes=%zu chunks=%u", frame.metadata.frameId,
+             frame.metadata.payloadSize, static_cast<unsigned>(chunkCount));
     return ESP_OK;
 }
 
@@ -149,6 +206,8 @@ void KNetworkTask::networkTaskFun(void *arg)
                 ESP_LOGI(kNetworkTaskTag, "network task started");
                 bool cameraStartAttempted = false;
                 bool ownsCameraTask = false;
+                bool udpInitAttempted = false;
+                TickType_t lastUDPInitAt = 0;
                 const auto receiveAndReturnFrame = [&](TickType_t timeout)
                 {
                     Frame frame{};
@@ -156,29 +215,18 @@ void KNetworkTask::networkTaskFun(void *arg)
                     {
                         return;
                     }
-                    if (manager.isWIFIConnected())
+                    if (!isStopRequested.load() && manager.isUDPReady())
                     {
-                        FramePacket packet{};
-                        const esp_err_t packetResult = constructPacket(frame, packet);
-                        if (packetResult == ESP_OK)
+                        const esp_err_t sendResult = sendFrame(manager, frame);
+                        if (sendResult != ESP_OK)
                         {
-                            ESP_LOGI(kNetworkTaskTag,
-                                     "frame packet prepared: id=%" PRIu32 " size=%" PRIu32
-                                     " chunks=%u crc32=%08" PRIX32,
-                                     packet.header.frameId, packet.header.frameSize,
-                                     static_cast<unsigned>(packet.header.chunkCount), packet.header.frameCrc32);
-                            // 추후 이 위치에서 세션 ID 설정, 나머지 조각 구성, 직렬화 및 UDP 송신을 수행합니다.
-                            // 모든 조각의 데이터 사용이 끝난 뒤에만 아래 프레임 반환을 수행합니다.
-                        }
-                        else
-                        {
-                            ESP_LOGW(kNetworkTaskTag, "failed to construct frame packet: %s",
-                                     esp_err_to_name(packetResult));
+                            ESP_LOGW(kNetworkTaskTag, "dropping frame id=%" PRIu32 ": %s", frame.metadata.frameId,
+                                     esp_err_to_name(sendResult));
                         }
                     }
                     else
                     {
-                        ESP_LOGW(kNetworkTaskTag, "dropping frame while wifi is disconnected: id=%" PRIu32,
+                        ESP_LOGD(kNetworkTaskTag, "returning frame without sending: id=%" PRIu32,
                                  frame.metadata.frameId);
                     }
 
@@ -188,7 +236,32 @@ void KNetworkTask::networkTaskFun(void *arg)
 
                 while (!isStopRequested.load())
                 {
-                    if (manager.isWIFIConnected())
+                    if (!manager.isUDPReady())
+                    {
+                        // IP가 준비되지 않았으면 소켓을 Task 안에서 정리합니다.
+                        manager.UDPDeinit();
+                        if (manager.isIPReady())
+                        {
+                            const TickType_t now = xTaskGetTickCount();
+                            if (!udpInitAttempted ||
+                                static_cast<TickType_t>(now - lastUDPInitAt) >= pdMS_TO_TICKS(1000))
+                            {
+                                udpInitAttempted = true;
+                                lastUDPInitAt = now;
+                                const esp_err_t udpResult = manager.UDPInit(kUDPServerIp, kUDPServerPort);
+                                if (udpResult != ESP_OK)
+                                {
+                                    ESP_LOGW(kNetworkTaskTag, "failed to initialize UDP: %s",
+                                             esp_err_to_name(udpResult));
+                                }
+                            }
+                        }
+                        else
+                        {
+                            udpInitAttempted = false;
+                        }
+                    }
+                    if (manager.isUDPReady())
                     {
                         if (!cameraStartAttempted && !cameraTask.checkIsStarted())
                         {
@@ -225,6 +298,12 @@ void KNetworkTask::networkTaskFun(void *arg)
                     {
                         receiveAndReturnFrame(pdMS_TO_TICKS(100));
                     }
+                }
+
+                const esp_err_t udpCleanupResult = manager.UDPDeinit();
+                if (udpCleanupResult != ESP_OK)
+                {
+                    ESP_LOGW(kNetworkTaskTag, "failed to deinitialize UDP: %s", esp_err_to_name(udpCleanupResult));
                 }
             }
 
