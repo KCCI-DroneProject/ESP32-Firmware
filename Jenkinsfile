@@ -17,6 +17,8 @@ pipeline {
     stages {
         stage('Build Debug') {
             steps {
+                // Debug와 Release 출력을 모두 모아 경고를 기록한다. 여기서 한 번만 비운다.
+                writeFile file: 'build.log', text: ''
                 idfBuild('build-debug', 'sdkconfig.defaults')
             }
         }
@@ -29,6 +31,10 @@ pipeline {
     }
 
     post {
+        always {
+            // ESP-IDF 자체(/opt/esp)의 경고는 우리가 고칠 수 없으니 뺀다.
+            recordIssues tools: [gcc(pattern: 'build.log')], filters: [excludeFile('/opt/esp/.*')]
+        }
         success {
             archiveArtifacts artifacts: ['build-debug', 'build-release'].collect { dir ->
                 "${dir}/*.bin,${dir}/*.elf,${dir}/bootloader/bootloader.bin," +
@@ -70,8 +76,8 @@ pipeline {
 
 // 모드별로 빌드 폴더와 sdkconfig를 분리해 서로 섞이지 않게 합니다.
 // 작업 폴더는 빌드 사이에 남으므로 sdkconfig를 지워 매번 SDKCONFIG_DEFAULTS로부터 새로 만듭니다.
-// 출력은 build.log에도 남겨 실패하면 오류 줄을 Slack으로 보냅니다. 실패하면 다음 스테이지는 돌지 않으므로
-// build.log에는 항상 실패한 빌드의 출력이 남습니다.
+// 출력은 build.log에 이어 붙입니다. 실패하면 다음 스테이지는 돌지 않으므로 Slack에 가는 오류는
+// 실패한 빌드의 것뿐입니다.
 def idfBuild(String buildDir, String defaults) {
     sh """#!/bin/bash
         # pipefail이 없으면 빌드가 실패해도 tee 때문에 성공으로 끝난다.
@@ -83,6 +89,6 @@ def idfBuild(String buildDir, String defaults) {
             -D IDF_TARGET=esp32s3 \\
             -D SDKCONFIG=${buildDir}/sdkconfig \\
             -D 'SDKCONFIG_DEFAULTS=${defaults}' \\
-            build 2>&1 | tee build.log
+            build 2>&1 | tee -a build.log
     """
 }
