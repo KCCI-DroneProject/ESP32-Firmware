@@ -1,0 +1,16 @@
+# Release 빌드 전용 설정. sdkconfig.defaults 위에 겹쳐서 적용됩니다.
+# 사용: idf.py -B build-release -D SDKCONFIG=build-release/sdkconfig -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.release" build
+
+# 속도 최적화 (-O2)
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# assert는 남기되 메시지/파일명 문자열은 제거
+CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
+
+# 로그는 경고 이상만
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+
+# 패닉 시 GDB 대기 대신 백트레이스 출력 후 리부트
+# CONFIG_ESP_SYSTEM_PANIC_GDBSTUB is not set
+CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
