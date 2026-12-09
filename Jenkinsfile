@@ -4,14 +4,14 @@ pipeline {
     agent any
 
     environment {
-        SLACKBOT_URL = 'http://10.10.16.76:8080'
-        PROJECT = 'ESP32-Firmware'   // 알림 제목에 보이는 이름
+        SLACKBOT_URL = 'http://10.10.16.76:8080'   // Pi5 주소. 컨테이너 안이라 localhost는 안 된다.
+        PROJECT = 'ESP32-Firmware'                 // /gem add로 추가한 이름
     }
 
     options {
         disableConcurrentBuilds()
         buildDiscarder(logRotator(numToKeepStr: '20'))
-        timeout(time: 30, unit: 'MINUTES')
+        timeout(time: 15, unit: 'MINUTES')
     }
 
     stages {
@@ -38,17 +38,29 @@ pipeline {
         // cleanup은 success보다 나중에 실행되므로 산출물 보관 실패까지 반영된 결과를 알립니다.
         cleanup {
             // currentBuild는 Groovy 값이라 환경 변수로 넘깁니다.
-            // sh는 ''' 문자열로 써서 Groovy가 아닌 셸이 변수를 풀게 합니다. (토큰이 Groovy 문자열에 섞이지 않음)
             withEnv(["BUILD_STATUS=${currentBuild.currentResult}"]) {
                 withCredentials([string(credentialsId: 'slackbot-notify-token', variable: 'NOTIFY_TOKEN')]) {
-                    sh '''
-                        jq -n --arg status "$BUILD_STATUS" --arg project "$PROJECT" --arg branch "${GIT_BRANCH:-}" \
-                              --arg commit "${GIT_COMMIT:-}" --arg repo "${GIT_URL:-}" --arg url "$BUILD_URL" \
-                              '{type:"build", status:($status|ascii_downcase), project:$project, branch:$branch, commit:$commit, repo:$repo, url:$url}' |
-                        curl -fsS -X POST "$SLACKBOT_URL/notify" \
+                    sh '''#!/bin/bash
+                        message=""
+                        if [ "$BUILD_STATUS" = FAILURE ] && [ -f build.log ]; then
+                            # 오류 줄과 바로 아래 설명만 뽑는다. 없으면 로그 끝부분을 보낸다.
+                            # 작업 폴더 경로를 지워야 봇이 저장소 기준 경로로 GitHub 링크를 건다.
+                            errors=$(grep -E -A 3 'error:|CMake Error|undefined reference|multiple definition' build.log || tail -n 20 build.log)
+                            errors=$(printf '%s' "${errors//"$WORKSPACE/"/}" | head -c 3500 | iconv -c -f UTF-8 -t UTF-8)
+                            message=$(printf '```\\n%s\\n```' "$errors")
+                        fi
+
+                        jq -n --arg status "$BUILD_STATUS" --arg project "$PROJECT" --arg branch "${GIT_BRANCH#origin/}" \
+                              --arg commit "$GIT_COMMIT" --arg repo "$GIT_URL" --arg last "${GIT_PREVIOUS_SUCCESSFUL_COMMIT:-}" \
+                              --arg url "$BUILD_URL" --arg message "$message" \
+                              '{type:"build", status:($status|ascii_downcase), project:$project, branch:$branch, commit:$commit, repo:$repo, last_success_commit:$last, url:$url, message:$message}' |
+                        curl -fsS -m 10 -X POST "$SLACKBOT_URL/notify" \
                              -H "Authorization: Bearer $NOTIFY_TOKEN" \
                              -H "Content-Type: application/json" \
                              --data-binary @- || echo "Slack 알림 전송 실패 (빌드 결과에는 영향 없음)"
+
+                        # 다음 빌드가 체크아웃에서 실패했을 때 이번 오류를 다시 보내지 않게 지운다.
+                        rm -f build.log
                     '''
                 }
             }
@@ -58,9 +70,12 @@ pipeline {
 
 // 모드별로 빌드 폴더와 sdkconfig를 분리해 서로 섞이지 않게 합니다.
 // 작업 폴더는 빌드 사이에 남으므로 sdkconfig를 지워 매번 SDKCONFIG_DEFAULTS로부터 새로 만듭니다.
+// 출력은 build.log에도 남겨 실패하면 오류 줄을 Slack으로 보냅니다. 실패하면 다음 스테이지는 돌지 않으므로
+// build.log에는 항상 실패한 빌드의 출력이 남습니다.
 def idfBuild(String buildDir, String defaults) {
-    sh """
-        set -e
+    sh """#!/bin/bash
+        # pipefail이 없으면 빌드가 실패해도 tee 때문에 성공으로 끝난다.
+        set -eo pipefail
         . "\$IDF_PATH/export.sh" > /dev/null
         rm -f ${buildDir}/sdkconfig
 
@@ -68,6 +83,6 @@ def idfBuild(String buildDir, String defaults) {
             -D IDF_TARGET=esp32s3 \\
             -D SDKCONFIG=${buildDir}/sdkconfig \\
             -D 'SDKCONFIG_DEFAULTS=${defaults}' \\
-            build
+            build 2>&1 | tee build.log
     """
 }
