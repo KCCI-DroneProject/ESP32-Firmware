@@ -42,8 +42,10 @@ camera_config_t createCameraConfig()
     config.ledc_channel = LEDC_CHANNEL_0;
 
     config.pixel_format = PIXFORMAT_JPEG;
-    config.frame_size = FRAMESIZE_QVGA;
-    config.jpeg_quality = 12;
+    config.frame_size = FRAMESIZE_HVGA; // 640x480
+    config.jpeg_quality = 8;            // OV2640은 값이 작을수록 JPEG 압축 손실이 줄어듭니다.
+    // VGA JPEG 프레임당 PSRAM 버퍼 크기는 128 KiB입니다.
+    config.jpeg_buffer_size = 256 * 1024;
 
     config.fb_count = kCameraFrameBufferCount;
     config.fb_location = CAMERA_FB_IN_PSRAM;
@@ -71,7 +73,8 @@ esp_err_t KCameraTask::start(const FrameQueues &queues)
     task.frameQueues = queues;
     task.initConfig(createCameraConfig());
 
-    const BaseType_t result = xTaskCreate(taskEntry, "camera task", kStackBytes, &task, kPriority, nullptr);
+    const BaseType_t result =
+        xTaskCreatePinnedToCore(taskEntry, "camera task", kStackBytes, &task, kPriority, nullptr, kCoreId);
     if (result != pdPASS)
     {
         ESP_LOGE(kCameraTaskTag, "failed to create camera task\n");
@@ -120,7 +123,8 @@ void KCameraTask::run()
         }
     };
 
-    ESP_LOGI(kCameraTaskTag, "camera task started with %zu frame buffers", kCameraFrameBufferCount);
+    ESP_LOGI(kCameraTaskTag, "camera task started on core=%d with %zu frame buffers",
+             static_cast<int>(xPortGetCoreID()), kCameraFrameBufferCount);
     while (!this->isStopRequested.load())
     {
         Frame returnedFrame{};

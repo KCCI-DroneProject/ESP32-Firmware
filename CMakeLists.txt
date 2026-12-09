@@ -20,6 +20,7 @@ if(DEFINED COMPONENT_DIR)
             esp_event
             esp_netif
             esp_wifi
+            lwip
         PRIV_REQUIRES
             nvs_flash
             esp_timer

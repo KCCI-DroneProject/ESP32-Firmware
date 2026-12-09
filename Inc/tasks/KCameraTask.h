@@ -28,6 +28,7 @@ class KCameraTask final
     }
 
   private:
+    static constexpr BaseType_t kCoreId = 1;
     static void taskEntry(void *arg);
     void run();
     void initConfig(const camera_config_t &config);
