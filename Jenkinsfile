@@ -1,19 +1,17 @@
 // ESP32-S3 펌웨어 CI
-// Jenkins 에이전트에 Docker가 있어야 합니다 (Docker Pipeline 플러그인 필요).
-// ESP-IDF 툴체인은 Espressif 공식 이미지를 사용하므로 에이전트에 따로 설치할 필요가 없습니다.
+// ESP-IDF는 Jenkins 이미지에 설치되어 있습니다 (Pi5-JenkinsServer Dockerfile의 IDF_VERSION).
 pipeline {
-    agent {
-        docker {
-            // 로컬 개발 환경과 같은 버전으로 맞춥니다.
-            image 'espressif/idf:v5.5.6'
-            // Jenkins는 호스트 UID로 컨테이너를 실행하므로 쓰기 가능한 HOME을 지정합니다.
-            args '-e HOME=/tmp'
-        }
+    agent any
+
+    environment {
+        SLACKBOT_URL = 'http://10.10.16.76:8080'
+        PROJECT = 'ESP32-Firmware'   // 알림 제목에 보이는 이름
     }
 
     options {
         disableConcurrentBuilds()
         buildDiscarder(logRotator(numToKeepStr: '20'))
+        timeout(time: 30, unit: 'MINUTES')
     }
 
     stages {
@@ -37,17 +35,34 @@ pipeline {
                 "${dir}/partition_table/partition-table.bin,${dir}/flasher_args.json"
             }.join(','), fingerprint: true
         }
+        // cleanup은 success보다 나중에 실행되므로 산출물 보관 실패까지 반영된 결과를 알립니다.
+        cleanup {
+            // currentBuild는 Groovy 값이라 환경 변수로 넘깁니다.
+            // sh는 ''' 문자열로 써서 Groovy가 아닌 셸이 변수를 풀게 합니다. (토큰이 Groovy 문자열에 섞이지 않음)
+            withEnv(["BUILD_STATUS=${currentBuild.currentResult}"]) {
+                withCredentials([string(credentialsId: 'slackbot-notify-token', variable: 'NOTIFY_TOKEN')]) {
+                    sh '''
+                        jq -n --arg status "$BUILD_STATUS" --arg project "$PROJECT" --arg branch "${GIT_BRANCH:-}" \
+                              --arg commit "${GIT_COMMIT:-}" --arg repo "${GIT_URL:-}" --arg url "$BUILD_URL" \
+                              '{type:"build", status:($status|ascii_downcase), project:$project, branch:$branch, commit:$commit, repo:$repo, url:$url}' |
+                        curl -fsS -X POST "$SLACKBOT_URL/notify" \
+                             -H "Authorization: Bearer $NOTIFY_TOKEN" \
+                             -H "Content-Type: application/json" \
+                             --data-binary @- || echo "Slack 알림 전송 실패 (빌드 결과에는 영향 없음)"
+                    '''
+                }
+            }
+        }
     }
 }
 
 // 모드별로 빌드 폴더와 sdkconfig를 분리해 서로 섞이지 않게 합니다.
-// sdkconfig는 커밋하지 않으므로 매번 SDKCONFIG_DEFAULTS로부터 새로 생성됩니다.
+// 작업 폴더는 빌드 사이에 남으므로 sdkconfig를 지워 매번 SDKCONFIG_DEFAULTS로부터 새로 만듭니다.
 def idfBuild(String buildDir, String defaults) {
     sh """
         set -e
-        # Jenkins가 이미지 entrypoint를 건너뛰므로 ESP-IDF 환경을 직접 활성화합니다.
         . "\$IDF_PATH/export.sh" > /dev/null
-        git config --global --add safe.directory '*'
+        rm -f ${buildDir}/sdkconfig
 
         idf.py -B ${buildDir} \\
             -D IDF_TARGET=esp32s3 \\
