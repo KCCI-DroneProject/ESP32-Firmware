@@ -1,0 +1,29 @@
+{
+    "idf.currentSetup": "/Users/wooseok_kim/.espressif/v5.5.6/esp-idf",
+    "idf.port": "/dev/tty.usbmodem1301",
+    "C_Cpp.intelliSenseEngine": "disabled",
+    "clangd.path": "/Users/wooseok_kim/.espressif/tools/esp-clang/esp-19.1.2_20250312/esp-clang/bin/clangd",
+    "clangd.arguments": [
+        "--background-index",
+        "--query-driver=**",
+        "--compile-commands-dir=/Users/wooseok_kim/projects/On_Device_AI/final_project/ESP32/build"
+    ],
+    "[c]": {
+        "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
+        "editor.formatOnSave": true,
+        "editor.formatOnSaveMode": "file"
+    },
+    "[cpp]": {
+        "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
+        "editor.formatOnSave": true,
+        "editor.formatOnSaveMode": "file"
+    },
+    "idf.openOcdConfigs": [
+        "board/esp32s3-builtin.cfg"
+    ],
+    "idf.customExtraVars": {
+        "IDF_TARGET": "esp32s3"
+    },
+    "idf.flashType": "UART",
+    "idf.monitorPort": "/dev/tty.usbmodem1301"
+}

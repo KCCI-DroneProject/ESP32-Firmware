@@ -1,0 +1,51 @@
+#pragma once
+#include "KFrameQueues.h"
+#include <atomic>
+namespace KDrone
+{
+constexpr const char *kCameraTaskTag = "KCameraTask";
+constexpr const uint32_t kStackBytes = 4096;
+constexpr UBaseType_t kPriority = 5;
+
+class KCameraTask final
+{
+  public:
+    explicit KCameraTask() = default;
+    ~KCameraTask() = default;
+    KCameraTask(const KCameraTask &) = delete;
+    KCameraTask(KCameraTask &&) = delete;
+    KCameraTask &operator=(const KCameraTask &) = delete;
+    KCameraTask &operator=(KCameraTask &&) = delete;
+
+    static esp_err_t start(const FrameQueues &queues);
+    void requestStop() noexcept;
+    bool checkIsRunning() const noexcept;
+    bool checkIsStarted() const noexcept;
+    static KCameraTask &getInstance()
+    {
+        static KCameraTask task;
+        return task;
+    }
+
+  private:
+    static void taskEntry(void *arg);
+    void run();
+    void initConfig(const camera_config_t &config);
+    // 성공하면 Queue로 소유권을 전달하고 로컬 Frame을 비웁니다.
+    bool processFrame(Frame &frame) noexcept;
+
+  private:
+    camera_config_t cameraConfig{};
+    FrameQueues frameQueues{};
+    std::atomic<bool> isStarted{false};
+    std::atomic<bool> isRunning{false};
+    std::atomic<bool> isStopRequested{false};
+};
+
+typedef struct argType_t
+{
+    KCameraTask task;
+    camera_config_t config;
+} argType;
+
+} // namespace KDrone
