@@ -35,5 +35,14 @@ endif()
 
 # 프로젝트 루트를 애플리케이션 컴포넌트로도 등록하여 CMake 파일을 하나로 유지합니다.
 list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}")
+
+# ESP-IDF 환경 없이(예: CMake Tools + MinGW) configure하면 원인을 바로 알 수 있도록 막습니다.
+if(NOT DEFINED ENV{IDF_PATH})
+    message(FATAL_ERROR
+        "IDF_PATH가 설정되지 않았습니다. 이 프로젝트는 ESP-IDF 전용입니다.\n"
+        "  - VS Code: ESP-IDF 확장의 Build 버튼 사용 (CMake Tools 사용 금지)\n"
+        "  - 터미널: ESP-IDF PowerShell에서 'idf.py build'")
+endif()
+
 include("$ENV{IDF_PATH}/tools/cmake/project.cmake")
 project(esp32_cam_capture)
