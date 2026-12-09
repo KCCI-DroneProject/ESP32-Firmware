@@ -157,7 +157,7 @@ void KCameraTask::run()
             ESP_LOGW(kCameraTaskTag, "failed to acquire frame: %s", esp_err_to_name(result));
         }
         // 기존 캡처 간격을 유지합니다. 촬영 주기 변경은 별도로 조정할 수 있습니다.
-        vTaskDelay(pdMS_TO_TICKS(200));
+        vTaskDelay(pdMS_TO_TICKS(66));
     }
 
     // Network Task가 아직 읽고 있는 버퍼를 해제하지 않습니다.

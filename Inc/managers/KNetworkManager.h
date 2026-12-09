@@ -13,6 +13,10 @@ namespace KDrone
 class KNetworkManager final
 {
   public:
+    // UDP 영상 Header 식별자: 네트워크 바이트 순서로 기록하면 ASCII "KCAM"입니다.
+    // 정수의 메모리를 그대로 복사하지 않고, 직렬화할 때 Big-endian으로 기록합니다.
+    static constexpr std::uint32_t kFrameMagic = 0x4B43414DU;
+
     static KNetworkManager &getInstance() noexcept;
 
     KNetworkManager(const KNetworkManager &) = delete;
