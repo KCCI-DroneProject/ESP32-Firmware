@@ -12,6 +12,8 @@ pipeline {
     stages {
         stage('Build Debug') {
             steps {
+                kdroneNotify 'ESP32-Firmware', 'started'
+                // Debug와 Release 출력을 모두 모아 경고를 기록한다. 여기서 한 번만 비운다.
                 writeFile file: 'build.log', text: ''
                 idfBuild('build-debug', 'sdkconfig.defaults')
             }
