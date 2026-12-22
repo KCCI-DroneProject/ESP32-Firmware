@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "esp_camera.h"
+#include "driver/i2c_master.h"
 
 #include "esp_err.h"
 /* KCameraTask 하나에서 순차적으로 호출합니다. 드라이버를 외부에서 해제하지 않습니다. */
@@ -45,6 +46,9 @@ class KCameraManager final
     esp_err_t deinitialize();
     esp_err_t acquireFrame(Frame &outFrame);
     esp_err_t releaseFrame(Frame &frame) noexcept;
+    esp_err_t initializeNightVision();
+    void sampleAmbientLight();
+    void stopNightVision();
     bool checkIsInitialized() const noexcept;
     bool hasAcquiredFrame() const noexcept;
     bool canAcquireFrame() const noexcept;
@@ -60,6 +64,9 @@ class KCameraManager final
     FrameMetadata createMetadata(const camera_fb_t &frame, std::uint32_t frameId, std::int64_t acquiredAtUs) const;
 
   private:
+    i2c_master_dev_handle_t lightSensor = nullptr;
+    bool nightMode = false;
+    unsigned consecutiveSamples = 0;
     bool isInitialized = false;
     camera_config_t config{};
     struct AcquiredFrame

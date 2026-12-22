@@ -28,6 +28,7 @@ class KCameraTask final
     }
 
   private:
+    static constexpr BaseType_t kCoreId = 1;
     static void taskEntry(void *arg);
     void run();
     void initConfig(const camera_config_t &config);
@@ -37,6 +38,7 @@ class KCameraTask final
   private:
     camera_config_t cameraConfig{};
     FrameQueues frameQueues{};
+    std::atomic<bool> lightSampleDue{false};
     std::atomic<bool> isStarted{false};
     std::atomic<bool> isRunning{false};
     std::atomic<bool> isStopRequested{false};

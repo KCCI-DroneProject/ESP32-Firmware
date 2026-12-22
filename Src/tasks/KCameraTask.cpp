@@ -1,5 +1,6 @@
 #include "KCameraTask.h"
 #include "KCameraManager.h"
+#include "freertos/timers.h"
 #include "esp_camera.h"
 #include "esp_err.h"
 #include "esp_log.h"
@@ -42,8 +43,10 @@ camera_config_t createCameraConfig()
     config.ledc_channel = LEDC_CHANNEL_0;
 
     config.pixel_format = PIXFORMAT_JPEG;
-    config.frame_size = FRAMESIZE_QVGA;
-    config.jpeg_quality = 12;
+    config.frame_size = FRAMESIZE_HVGA; // 640x480
+    config.jpeg_quality = 8;            // OV2640은 값이 작을수록 JPEG 압축 손실이 줄어듭니다.
+    // VGA JPEG 프레임당 PSRAM 버퍼 크기는 128 KiB입니다.
+    config.jpeg_buffer_size = 256 * 1024;
 
     config.fb_count = kCameraFrameBufferCount;
     config.fb_location = CAMERA_FB_IN_PSRAM;
@@ -71,7 +74,8 @@ esp_err_t KCameraTask::start(const FrameQueues &queues)
     task.frameQueues = queues;
     task.initConfig(createCameraConfig());
 
-    const BaseType_t result = xTaskCreate(taskEntry, "camera task", kStackBytes, &task, kPriority, nullptr);
+    const BaseType_t result =
+        xTaskCreatePinnedToCore(taskEntry, "camera task", kStackBytes, &task, kPriority, nullptr, kCoreId);
     if (result != pdPASS)
     {
         ESP_LOGE(kCameraTaskTag, "failed to create camera task\n");
@@ -111,6 +115,25 @@ void KCameraTask::run()
         return;
     }
 
+    TimerHandle_t lightTimer = nullptr;
+    auto lightResult = manager.initializeNightVision();
+    if (lightResult == ESP_OK)
+    {
+        lightSampleDue.store(false);
+        // The timer only signals the singleton. I2C and filter changes run between frames.
+        lightTimer = xTimerCreate("light", pdMS_TO_TICKS(500), pdTRUE, this, [](TimerHandle_t timer)
+        {
+            static_cast<KCameraTask *>(pvTimerGetTimerID(timer))->lightSampleDue.store(true);
+        });
+        if (!lightTimer || xTimerStart(lightTimer, portMAX_DELAY) != pdPASS)
+            lightResult = ESP_ERR_NO_MEM;
+    }
+    if (lightResult != ESP_OK)
+    {
+        ESP_LOGW(kCameraTaskTag, "automatic night vision unavailable: %s", esp_err_to_name(lightResult));
+        manager.stopNightVision();
+    }
+
     const auto releaseReturnedFrame = [&manager](Frame &frame)
     {
         const esp_err_t result = manager.releaseFrame(frame);
@@ -120,7 +143,8 @@ void KCameraTask::run()
         }
     };
 
-    ESP_LOGI(kCameraTaskTag, "camera task started with %zu frame buffers", kCameraFrameBufferCount);
+    ESP_LOGI(kCameraTaskTag, "camera task started on core=%d with %zu frame buffers",
+             static_cast<int>(xPortGetCoreID()), kCameraFrameBufferCount);
     while (!this->isStopRequested.load())
     {
         Frame returnedFrame{};
@@ -133,6 +157,8 @@ void KCameraTask::run()
         {
             break;
         }
+        if (lightSampleDue.exchange(false))
+            manager.sampleAmbientLight();
         if (!manager.canAcquireFrame())
         {
             // 두 버퍼가 모두 전달된 동안에는 반환을 기다리며 Blocked 상태로 대기합니다.
@@ -157,8 +183,12 @@ void KCameraTask::run()
             ESP_LOGW(kCameraTaskTag, "failed to acquire frame: %s", esp_err_to_name(result));
         }
         // 기존 캡처 간격을 유지합니다. 촬영 주기 변경은 별도로 조정할 수 있습니다.
-        vTaskDelay(pdMS_TO_TICKS(200));
+        vTaskDelay(pdMS_TO_TICKS(66));
     }
+
+    if (lightTimer)
+        xTimerDelete(lightTimer, portMAX_DELAY);
+    manager.stopNightVision();
 
     // Network Task가 아직 읽고 있는 버퍼를 해제하지 않습니다.
     while (manager.hasAcquiredFrame())
