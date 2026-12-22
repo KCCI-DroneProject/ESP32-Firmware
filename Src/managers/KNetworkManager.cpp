@@ -196,8 +196,10 @@ esp_err_t KNetworkManager::setInitWIFIConfig() noexcept
 
 esp_err_t KNetworkManager::setWIFIConfig(const char ssid[], const char pwd[]) noexcept
 {
-    strncpy((char *)this->wifiConfig.sta.ssid, ssid, sizeof(this->wifiConfig.sta.ssid));
-    strncpy((char *)this->wifiConfig.sta.password, pwd, sizeof(this->wifiConfig.sta.password));
+    strncpy((char *)this->wifiConfig.sta.ssid, ssid, sizeof(this->wifiConfig.sta.ssid) - 1);
+    this->wifiConfig.sta.ssid[sizeof(this->wifiConfig.sta.ssid) - 1] = '\0';
+    strncpy((char *)this->wifiConfig.sta.password, pwd, sizeof(this->wifiConfig.sta.password) - 1);
+    this->wifiConfig.sta.password[sizeof(this->wifiConfig.sta.password) - 1] = '\0';
 
     return ESP_OK;
 }
