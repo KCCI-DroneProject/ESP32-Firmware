@@ -1,5 +1,6 @@
 #include "KCameraTask.h"
 #include "KCameraManager.h"
+#include "freertos/timers.h"
 #include "esp_camera.h"
 #include "esp_err.h"
 #include "esp_log.h"
@@ -114,6 +115,25 @@ void KCameraTask::run()
         return;
     }
 
+    TimerHandle_t lightTimer = nullptr;
+    auto lightResult = manager.initializeNightVision();
+    if (lightResult == ESP_OK)
+    {
+        lightSampleDue.store(false);
+        // The timer only signals the singleton. I2C and filter changes run between frames.
+        lightTimer = xTimerCreate("light", pdMS_TO_TICKS(500), pdTRUE, this, [](TimerHandle_t timer)
+        {
+            static_cast<KCameraTask *>(pvTimerGetTimerID(timer))->lightSampleDue.store(true);
+        });
+        if (!lightTimer || xTimerStart(lightTimer, portMAX_DELAY) != pdPASS)
+            lightResult = ESP_ERR_NO_MEM;
+    }
+    if (lightResult != ESP_OK)
+    {
+        ESP_LOGW(kCameraTaskTag, "automatic night vision unavailable: %s", esp_err_to_name(lightResult));
+        manager.stopNightVision();
+    }
+
     const auto releaseReturnedFrame = [&manager](Frame &frame)
     {
         const esp_err_t result = manager.releaseFrame(frame);
@@ -137,6 +157,8 @@ void KCameraTask::run()
         {
             break;
         }
+        if (lightSampleDue.exchange(false))
+            manager.sampleAmbientLight();
         if (!manager.canAcquireFrame())
         {
             // 두 버퍼가 모두 전달된 동안에는 반환을 기다리며 Blocked 상태로 대기합니다.
@@ -163,6 +185,10 @@ void KCameraTask::run()
         // 기존 캡처 간격을 유지합니다. 촬영 주기 변경은 별도로 조정할 수 있습니다.
         vTaskDelay(pdMS_TO_TICKS(66));
     }
+
+    if (lightTimer)
+        xTimerDelete(lightTimer, portMAX_DELAY);
+    manager.stopNightVision();
 
     // Network Task가 아직 읽고 있는 버퍼를 해제하지 않습니다.
     while (manager.hasAcquiredFrame())

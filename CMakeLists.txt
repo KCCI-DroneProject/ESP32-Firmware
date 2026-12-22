@@ -24,6 +24,7 @@ if(DEFINED COMPONENT_DIR)
         PRIV_REQUIRES
             nvs_flash
             esp_timer
+            esp_driver_i2c
             esp_driver_gpio
     )
 

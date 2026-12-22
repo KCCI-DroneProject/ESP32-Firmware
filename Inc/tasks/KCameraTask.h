@@ -38,6 +38,7 @@ class KCameraTask final
   private:
     camera_config_t cameraConfig{};
     FrameQueues frameQueues{};
+    std::atomic<bool> lightSampleDue{false};
     std::atomic<bool> isStarted{false};
     std::atomic<bool> isRunning{false};
     std::atomic<bool> isStopRequested{false};
