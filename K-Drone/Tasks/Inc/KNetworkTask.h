@@ -52,13 +52,24 @@ struct FramePacket
 class KNetworkTask final
 {
   public:
-    // ESP_OK는 Task 생성 성공을 의미하며 Wi-Fi 연결 완료는 비동기입니다.
+    // initNetwork가 Wi-Fi/IP/UDP를 준비한 뒤 start로 송신 태스크를 생성합니다.
+    static esp_err_t initNetwork();
+    static esp_err_t deInitNetwork();
+    static bool checkIsStarted() noexcept;
+    static bool checkStopRequested() noexcept;
     static esp_err_t start(const FrameQueues &queues);
     // 실행 중인 Task에 종료를 요청합니다. 자원 정리는 Task에서 수행합니다.
     static void end() noexcept;
+    static KNetworkTask &getInstance()
+    {
+        static KNetworkTask task;
+        return task;
+    }
+    KNetworkTask(const KNetworkTask &) = delete;
+    KNetworkTask &operator=(const KNetworkTask &) = delete;
 
   private:
-    KNetworkTask() = delete;
+    KNetworkTask() = default;
 
     static void networkTaskFun(void *arg);
     static void wifiEvnetHandler(void *arg, esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept;

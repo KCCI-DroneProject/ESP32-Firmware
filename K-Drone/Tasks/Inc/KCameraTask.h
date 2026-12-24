@@ -1,6 +1,7 @@
 #pragma once
 #include "KFrameQueues.h"
 #include <atomic>
+#include "freertos/event_groups.h"
 namespace KDrone
 {
 constexpr const char *kCameraTaskTag = "KCameraTask";
@@ -17,8 +18,11 @@ class KCameraTask final
     KCameraTask &operator=(const KCameraTask &) = delete;
     KCameraTask &operator=(KCameraTask &&) = delete;
 
+    esp_err_t initCamera();
+    esp_err_t deInitCamera();
     static esp_err_t start(const FrameQueues &queues);
     void requestStop() noexcept;
+    void setNetworkReady(bool ready) noexcept;
     bool checkIsRunning() const noexcept;
     bool checkIsStarted() const noexcept;
     static KCameraTask &getInstance()
@@ -36,6 +40,7 @@ class KCameraTask final
     bool processFrame(Frame &frame) noexcept;
 
   private:
+    EventGroupHandle_t captureEvents = nullptr;
     camera_config_t cameraConfig{};
     FrameQueues frameQueues{};
     std::atomic<bool> lightSampleDue{false};

@@ -6,14 +6,18 @@ if(DEFINED COMPONENT_DIR)
     idf_component_register(
         SRCS
             "app_main.cpp"
-            "Src/managers/KCameraManager.cpp"
-            "Src/tasks/KCameraTask.cpp"
-            "Src/tasks/KNetworkTask.cpp"
-            "Src/managers/KNetworkManager.cpp"
+            "K-Drone/App/Src/App.cpp"
+            "K-Drone/Drivers/Src/KLightSensor.cpp"
+            "K-Drone/Drivers/Src/KIrControl.cpp"
+            "K-Drone/Managers/Src/KCameraManager.cpp"
+            "K-Drone/Tasks/Src/KCameraTask.cpp"
+            "K-Drone/Tasks/Src/KNetworkTask.cpp"
+            "K-Drone/Managers/Src/KNetworkManager.cpp"
         INCLUDE_DIRS
-            "Inc"
-            "Inc/managers"
-            "Inc/tasks"
+            "K-Drone/App/Inc"
+            "K-Drone/Drivers/Inc"
+            "K-Drone/Managers/Inc"
+            "K-Drone/Tasks/Inc"
         REQUIRES
             espressif__esp32-camera
             freertos
@@ -21,10 +25,10 @@ if(DEFINED COMPONENT_DIR)
             esp_netif
             esp_wifi
             lwip
+            esp_driver_i2c
         PRIV_REQUIRES
             nvs_flash
             esp_timer
-            esp_driver_i2c
             esp_driver_gpio
     )
 

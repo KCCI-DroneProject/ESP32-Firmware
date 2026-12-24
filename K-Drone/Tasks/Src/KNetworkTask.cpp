@@ -24,6 +24,8 @@ std::array<std::uint8_t, FramePacket::kMaxDatagramBytes> KNetworkTask::txBuffer{
 
 esp_err_t KNetworkTask::start(const FrameQueues &queues)
 {
+    if (!KNetworkManager::getInstance().isUDPReady())
+        return ESP_ERR_INVALID_STATE;
     if (queues.readyFrames == nullptr || queues.returnedFrames == nullptr)
     {
         return ESP_ERR_INVALID_ARG;
@@ -183,140 +185,88 @@ void KNetworkTask::wifiEvnetHandler(void *arg, esp_event_base_t eventBase, std::
     manager.handleWIFIEvent(eventBase, eventId, eventData);
 }
 
+esp_err_t KNetworkTask::initNetwork()
+{
+    if (isStarted.load())
+        return ESP_ERR_INVALID_STATE;
+    auto &manager = KNetworkManager::getInstance();
+    // WIFIInit 내부에서 기존 SSID/password로 setWIFIConfig를 호출합니다.
+    esp_err_t result = manager.WIFIInit(&KNetworkTask::wifiEvnetHandler);
+    if (result == ESP_OK)
+        result = manager.WIFIConnect();
+    const TickType_t startedAt = xTaskGetTickCount();
+    while (result == ESP_OK && !manager.isIPReady())
+    {
+        if (xTaskGetTickCount() - startedAt >= pdMS_TO_TICKS(15000))
+        {
+            result = ESP_ERR_TIMEOUT;
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    if (result == ESP_OK)
+        result = manager.UDPInit(kUDPServerIp, kUDPServerPort);
+    if (result != ESP_OK)
+        deInitNetwork();
+    return result;
+}
+
+esp_err_t KNetworkTask::deInitNetwork()
+{
+    if (isStarted.load())
+        return ESP_ERR_INVALID_STATE;
+    auto &manager = KNetworkManager::getInstance();
+    const auto udpResult = manager.UDPDeinit();
+    const auto wifiResult = manager.WIFIDeinit();
+    return udpResult != ESP_OK ? udpResult : wifiResult;
+}
+
+bool KNetworkTask::checkIsStarted() noexcept { return isStarted.load(); }
+bool KNetworkTask::checkStopRequested() noexcept { return isStopRequested.load(); }
+
 void KNetworkTask::networkTaskFun(void *arg)
 {
     (void)arg;
-
+    auto &manager = KNetworkManager::getInstance();
+    auto &cameraTask = KCameraTask::getInstance();
+    TickType_t lastUDPAttempt = xTaskGetTickCount();
+    ESP_LOGI(kNetworkTaskTag, "network task started on core=%d", static_cast<int>(xPortGetCoreID()));
+    // 종료 요청 후에도 카메라가 모든 프레임을 회수할 때까지 반환 Queue를 처리합니다.
+    while (!isStopRequested.load() || cameraTask.checkIsStarted())
     {
-        KNetworkManager &manager = KNetworkManager::getInstance();
-        const FrameQueues queues = frameQueues;
-        KCameraTask &cameraTask = KCameraTask::getInstance();
-        const esp_err_t initResult = manager.WIFIInit(&KNetworkTask::wifiEvnetHandler);
-        if (initResult != ESP_OK)
+        // 프레임이 도착하면 송신과 버퍼 반환을 먼저 처리합니다.
+        Frame frame{};
+        if (xQueueReceive(frameQueues.readyFrames, &frame, pdMS_TO_TICKS(100)) == pdTRUE)
         {
-            ESP_LOGE(kNetworkTaskTag, "failed to initialize wifi: %s", esp_err_to_name(initResult));
+            if (!isStopRequested.load() && manager.isUDPReady())
+            {
+                const auto result = sendFrame(manager, frame);
+                if (result != ESP_OK)
+                    ESP_LOGW(kNetworkTaskTag, "dropping frame id=%" PRIu32 ": %s", frame.metadata.frameId,
+                             esp_err_to_name(result));
+            }
+            xQueueSend(frameQueues.returnedFrames, &frame, portMAX_DELAY);
         }
-        else
+        // 수신 시간 초과 시에도 네트워크 복구와 카메라 대기 상태를 갱신합니다.
+        if (!isStopRequested.load() && !manager.isUDPReady())
         {
-            const esp_err_t connectResult = manager.WIFIConnect();
-            if (connectResult != ESP_OK)
+            // 카메라의 네트워크 준비 비트(BIT0)를 해제하여 새 프레임 획득을 멈추도록 요청합니다.
+            // Camera Task는 송신 중이던 버퍼를 모두 회수한 뒤 xEventGroupWaitBits에서
+            // Blocked 상태로 대기합니다. ESP32 전체의 Light-sleep 진입을 의미하지 않습니다.
+            cameraTask.setNetworkReady(false);
+            const auto now = xTaskGetTickCount();
+            if (now - lastUDPAttempt >= pdMS_TO_TICKS(1000))
             {
-                ESP_LOGE(kNetworkTaskTag, "failed to request wifi connection: %s", esp_err_to_name(connectResult));
-            }
-            else
-            {
-                ESP_LOGI(kNetworkTaskTag, "network task started on core=%d", static_cast<int>(xPortGetCoreID()));
-                bool cameraStartAttempted = false;
-                bool ownsCameraTask = false;
-                bool udpInitAttempted = false;
-                TickType_t lastUDPInitAt = 0;
-                const auto receiveAndReturnFrame = [&](TickType_t timeout)
-                {
-                    Frame frame{};
-                    if (xQueueReceive(queues.readyFrames, &frame, timeout) != pdTRUE)
-                    {
-                        return;
-                    }
-                    if (!isStopRequested.load() && manager.isUDPReady())
-                    {
-                        const esp_err_t sendResult = sendFrame(manager, frame);
-                        if (sendResult != ESP_OK)
-                        {
-                            ESP_LOGW(kNetworkTaskTag, "dropping frame id=%" PRIu32 ": %s", frame.metadata.frameId,
-                                     esp_err_to_name(sendResult));
-                        }
-                    }
-                    else
-                    {
-                        ESP_LOGD(kNetworkTaskTag, "returning frame without sending: id=%" PRIu32,
-                                 frame.metadata.frameId);
-                    }
-
-                    // 반환 Queue 길이는 전체 버퍼 수와 같아서 반환 정보를 버리지 않습니다.
-                    xQueueSend(queues.returnedFrames, &frame, portMAX_DELAY);
-                };
-
-                while (!isStopRequested.load())
-                {
-                    if (!manager.isUDPReady())
-                    {
-                        // IP가 준비되지 않았으면 소켓을 Task 안에서 정리합니다.
-                        manager.UDPDeinit();
-                        if (manager.isIPReady())
-                        {
-                            const TickType_t now = xTaskGetTickCount();
-                            if (!udpInitAttempted ||
-                                static_cast<TickType_t>(now - lastUDPInitAt) >= pdMS_TO_TICKS(1000))
-                            {
-                                udpInitAttempted = true;
-                                lastUDPInitAt = now;
-                                const esp_err_t udpResult = manager.UDPInit(kUDPServerIp, kUDPServerPort);
-                                if (udpResult != ESP_OK)
-                                {
-                                    ESP_LOGW(kNetworkTaskTag, "failed to initialize UDP: %s",
-                                             esp_err_to_name(udpResult));
-                                }
-                            }
-                        }
-                        else
-                        {
-                            udpInitAttempted = false;
-                        }
-                    }
-                    if (manager.isUDPReady())
-                    {
-                        if (!cameraStartAttempted && !cameraTask.checkIsStarted())
-                        {
-                            const esp_err_t cameraResult = KCameraTask::start(queues);
-                            cameraStartAttempted = true;
-                            if (cameraResult == ESP_OK)
-                            {
-                                ownsCameraTask = true;
-                            }
-                            else
-                            {
-                                ESP_LOGE(kNetworkTaskTag, "failed to start camera task: %s",
-                                         esp_err_to_name(cameraResult));
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if (ownsCameraTask)
-                        {
-                            cameraTask.requestStop();
-                        }
-                        cameraStartAttempted = false;
-                    }
-
-                    receiveAndReturnFrame(pdMS_TO_TICKS(100));
-                }
-
-                if (ownsCameraTask)
-                {
-                    cameraTask.requestStop();
-                    // 카메라가 종료될 때까지 대기 프레임도 계속 반환하여 교착을 방지합니다.
-                    while (cameraTask.checkIsStarted())
-                    {
-                        receiveAndReturnFrame(pdMS_TO_TICKS(100));
-                    }
-                }
-
-                const esp_err_t udpCleanupResult = manager.UDPDeinit();
-                if (udpCleanupResult != ESP_OK)
-                {
-                    ESP_LOGW(kNetworkTaskTag, "failed to deinitialize UDP: %s", esp_err_to_name(udpCleanupResult));
-                }
-            }
-
-            const esp_err_t cleanupResult = manager.WIFIDeinit();
-            if (cleanupResult != ESP_OK)
-            {
-                ESP_LOGE(kNetworkTaskTag, "failed to deinitialize wifi: %s", esp_err_to_name(cleanupResult));
+                lastUDPAttempt = now;
+                manager.UDPDeinit();
+                if (manager.isIPReady())
+                    manager.UDPInit(kUDPServerIp, kUDPServerPort);
             }
         }
+        // UDP가 준비되면 BIT0를 설정하여 대기 중인 Camera Task가 촬영을 재개하게 합니다.
+        // UDP 미준비 또는 종료 요청 상태에서는 BIT0를 해제하여 촬영을 대기시킵니다.
+        cameraTask.setNetworkReady(!isStopRequested.load() && manager.isUDPReady());
     }
-
     isStarted.store(false);
     vTaskDelete(nullptr);
 }
