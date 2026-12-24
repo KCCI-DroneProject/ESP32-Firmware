@@ -242,8 +242,8 @@ void KNetworkTask::networkTaskFun(void *arg)
             {
                 const auto result = sendFrame(manager, frame);
                 if (result != ESP_OK)
-                    ESP_LOGW(kNetworkTaskTag, "dropping frame id=%" PRIu32 ": %s",
-                             frame.metadata.frameId, esp_err_to_name(result));
+                    ESP_LOGW(kNetworkTaskTag, "dropping frame id=%" PRIu32 ": %s", frame.metadata.frameId,
+                             esp_err_to_name(result));
             }
             xQueueSend(frameQueues.returnedFrames, &frame, portMAX_DELAY);
         }
@@ -266,7 +266,6 @@ void KNetworkTask::networkTaskFun(void *arg)
         // UDP가 준비되면 BIT0를 설정하여 대기 중인 Camera Task가 촬영을 재개하게 합니다.
         // UDP 미준비 또는 종료 요청 상태에서는 BIT0를 해제하여 촬영을 대기시킵니다.
         cameraTask.setNetworkReady(!isStopRequested.load() && manager.isUDPReady());
-
     }
     isStarted.store(false);
     vTaskDelete(nullptr);

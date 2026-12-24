@@ -181,6 +181,22 @@ void KCameraTask::run()
              static_cast<int>(xPortGetCoreID()), kCameraFrameBufferCount);
     while (!this->isStopRequested.load())
     {
+        Frame frame{};
+        const esp_err_t result = manager.acquireFrame(frame);
+        if (result == ESP_OK)
+        {
+            if (!processFrame(frame))
+            {
+                releaseReturnedFrame(frame);
+            }
+        }
+        else
+        {
+            ESP_LOGW(kCameraTaskTag, "failed to acquire frame: %s", esp_err_to_name(result));
+        }
+        // 프레임을 먼저 전달한 뒤 주기적인 조도 측정을 처리합니다.
+        if (lightSampleDue.exchange(false))
+            manager.sampleAmbientLight();
         Frame returnedFrame{};
         while (xQueueReceive(this->frameQueues.returnedFrames, &returnedFrame, 0) == pdTRUE)
         {
@@ -213,22 +229,6 @@ void KCameraTask::run()
             continue;
         }
 
-        Frame frame{};
-        const esp_err_t result = manager.acquireFrame(frame);
-        if (result == ESP_OK)
-        {
-            if (!processFrame(frame))
-            {
-                releaseReturnedFrame(frame);
-            }
-        }
-        else
-        {
-            ESP_LOGW(kCameraTaskTag, "failed to acquire frame: %s", esp_err_to_name(result));
-        }
-        // 프레임을 먼저 전달한 뒤 주기적인 조도 측정을 처리합니다.
-        if (lightSampleDue.exchange(false))
-            manager.sampleAmbientLight();
         // 기존 캡처 간격을 유지합니다. 촬영 주기 변경은 별도로 조정할 수 있습니다.
         vTaskDelay(pdMS_TO_TICKS(16));
     }
