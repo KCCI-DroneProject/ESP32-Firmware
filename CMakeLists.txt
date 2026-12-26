@@ -10,6 +10,7 @@ if(DEFINED COMPONENT_DIR)
             "K-Drone/Drivers/Src/KLightSensor.cpp"
             "K-Drone/Drivers/Src/KIrControl.cpp"
             "K-Drone/Managers/Src/KCameraManager.cpp"
+            "K-Drone/Tasks/Src/KTask.cpp"
             "K-Drone/Tasks/Src/KCameraTask.cpp"
             "K-Drone/Tasks/Src/KNetworkTask.cpp"
             "K-Drone/Managers/Src/KNetworkManager.cpp"

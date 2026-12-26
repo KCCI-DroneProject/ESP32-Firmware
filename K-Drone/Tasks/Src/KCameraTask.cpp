@@ -15,52 +15,21 @@ esp_err_t KCameraTask::Start(const FrameQueues &queues)
     {
         return ESP_ERR_INVALID_ARG;
     }
-    if (isStarted.exchange(true))
+    if (CheckIsStarted() || !KCameraManager::GetInstance().CheckIsInitialized())
     {
         return ESP_ERR_INVALID_STATE;
     }
     xEventGroupClearBits(queues.captureEvents, CAPTURE_STOP_BIT);
-    isRunning.store(false);
-    isStopRequested.store(false);
     frameQueues = queues;
-    if (!KCameraManager::GetInstance().CheckIsInitialized())
-    {
-        isStarted.store(false);
-        return ESP_ERR_INVALID_STATE;
-    }
-
-    const BaseType_t result =
-        xTaskCreatePinnedToCore(TaskEntry, "camera task", kStackBytes, this, kPriority, nullptr, kCoreId);
-    if (result != pdPASS)
-    {
-        KLOG_ERROR("failed to create camera task");
-        isStarted.store(false);
-        isRunning.store(false);
-        return ESP_ERR_NO_MEM;
-    }
-
-    return ESP_OK;
+    return StartTask("camera task", kStackBytes, kPriority, kCoreId);
 }
 
 void KCameraTask::RequestStop() noexcept
 {
-    isStopRequested.store(true);
+    KTask::RequestStop();
     // 시작하지 않았거나 이미 끝났으면 핸들이 해제됐을 수 있다.
-    if (isStarted.load())
+    if (CheckIsStarted())
         xEventGroupSetBits(frameQueues.captureEvents, CAPTURE_STOP_BIT);
-}
-
-void KCameraTask::TaskEntry(void *arg)
-{
-    if (arg != nullptr)
-    {
-        KCameraTask &obj = *static_cast<KCameraTask *>(arg);
-        obj.isRunning.store(true);
-        obj.Run();
-        obj.isRunning.store(false);
-        obj.isStarted.store(false);
-    }
-    vTaskDelete(nullptr);
 }
 
 void KCameraTask::Run()
@@ -95,7 +64,7 @@ void KCameraTask::Run()
 
     KLOG_INFO("camera task started on core=%d with %zu frame buffers",
               static_cast<int>(xPortGetCoreID()), kCameraFrameBufferCount);
-    while (!this->isStopRequested.load())
+    while (!CheckStopRequested())
     {
         Frame frame{};
         const esp_err_t result = manager.AcquireFrame(frame);
@@ -119,7 +88,7 @@ void KCameraTask::Run()
             releaseReturnedFrame(returnedFrame);
         }
 
-        if (this->isStopRequested.load())
+        if (CheckStopRequested())
         {
             break;
         }

@@ -2,8 +2,8 @@
 
 #include "KFrameQueues.h"
 #include "KNetworkManager.h"
+#include "KTask.h"
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -48,28 +48,18 @@ struct FramePacket
     const std::uint8_t *data = nullptr;
 };
 
-class KNetworkTask final
+class KNetworkTask final : public KTask
 {
   public:
-    bool CheckIsStarted() const noexcept { return isStarted.load(); }
-    bool CheckStopRequested() const noexcept { return isStopRequested.load(); }
     // KNetworkManager를 초기화한 뒤 호출합니다. Wi-Fi 연결과 UDP 준비는 Task 안에서 합니다.
     esp_err_t Start(const FrameQueues &queues);
-    // 실행 중인 Task에 종료를 요청합니다. 자원 정리는 Task에서 수행합니다.
-    void End() noexcept { isStopRequested.store(true); }
-    KNetworkTask() = default;
-    KNetworkTask(const KNetworkTask &) = delete;
-    KNetworkTask &operator=(const KNetworkTask &) = delete;
 
   private:
-    static void NetworkTaskFun(void *arg);
-    void Run();
+    void Run() override;
 
     static constexpr std::uint32_t kStackBytes = 4096;
     static constexpr UBaseType_t kPriority = 5;
     static constexpr BaseType_t kCoreId = 0;
-    std::atomic<bool> isStarted{false};
-    std::atomic<bool> isStopRequested{false};
     FrameQueues frameQueues{};
     // 하나의 Network Task가 재사용하는 송신 버퍼로, Task 스택에 큰 배열을 만들지 않습니다.
     std::array<std::uint8_t, FramePacket::kMaxDatagramBytes> txBuffer{};

@@ -73,7 +73,7 @@ esp_err_t KApp::Deinit()
     cameraTask.RequestStop();
     while (cameraTask.CheckIsStarted())
         vTaskDelay(pdMS_TO_TICKS(100));
-    networkTask.End();
+    networkTask.RequestStop();
     while (networkTask.CheckIsStarted())
         vTaskDelay(pdMS_TO_TICKS(100));
 
