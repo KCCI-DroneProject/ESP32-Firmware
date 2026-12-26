@@ -32,9 +32,9 @@ if(DEFINED COMPONENT_DIR)
             esp_driver_gpio
     )
 
-    # C 소스에는 영향을 주지 않고 이 컴포넌트의 C++ 소스에만 C++17을 적용합니다.
+    # C 소스에는 영향을 주지 않고 이 컴포넌트의 C++ 소스에만 C++20을 적용합니다.
     target_compile_options(${COMPONENT_LIB} PRIVATE
-        "$<$<COMPILE_LANGUAGE:CXX>:-std=c++17>"
+        "$<$<COMPILE_LANGUAGE:CXX>:-std=c++20>"
     )
     return()
 endif()
