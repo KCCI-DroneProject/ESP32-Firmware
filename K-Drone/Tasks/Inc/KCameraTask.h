@@ -35,13 +35,11 @@ class KCameraTask final
     static constexpr BaseType_t kCoreId = 1;
     static void taskEntry(void *arg);
     void run();
-    void initConfig(const camera_config_t &config);
     // 성공하면 Queue로 소유권을 전달하고 로컬 Frame을 비웁니다.
     bool processFrame(Frame &frame) noexcept;
 
   private:
     EventGroupHandle_t captureEvents = nullptr;
-    camera_config_t cameraConfig{};
     FrameQueues frameQueues{};
     std::atomic<bool> lightSampleDue{false};
     std::atomic<bool> isStarted{false};

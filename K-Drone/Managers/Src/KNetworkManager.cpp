@@ -19,7 +19,7 @@ namespace KDrone
 {
 KNetworkManager::~KNetworkManager()
 {
-    const esp_err_t result = this->WIFIDeinit();
+    const esp_err_t result = this->Deinit();
     if (result != ESP_OK)
     {
         ESP_LOGE(kNetworkManagerTag, "failed to deinitialize wifi: %s", esp_err_to_name(result));
@@ -198,12 +198,8 @@ esp_err_t KNetworkManager::setWIFIConfig(const char ssid[], const char pwd[]) no
     return ESP_OK;
 }
 
-esp_err_t KNetworkManager::WIFIInit(esp_event_handler_t eventHandler) noexcept
+esp_err_t KNetworkManager::Init() noexcept
 {
-    if (eventHandler == nullptr)
-    {
-        return ESP_ERR_INVALID_ARG;
-    }
     if (this->wifiNetif != nullptr || this->wifiInitialized.load())
     {
         return ESP_ERR_INVALID_STATE;
@@ -233,7 +229,7 @@ esp_err_t KNetworkManager::WIFIInit(esp_event_handler_t eventHandler) noexcept
 
     const auto failInitialization = [this](esp_err_t error)
     {
-        const esp_err_t cleanupResult = this->WIFIDeinit();
+        const esp_err_t cleanupResult = this->Deinit();
         if (cleanupResult != ESP_OK)
         {
             ESP_LOGW(kNetworkManagerTag, "wifi cleanup failed: %s", esp_err_to_name(cleanupResult));
@@ -259,6 +255,10 @@ esp_err_t KNetworkManager::WIFIInit(esp_event_handler_t eventHandler) noexcept
         return failInitialization(result);
     }
     this->wifiInitialized.store(true);
+
+    const esp_event_handler_t eventHandler = [](void *arg, esp_event_base_t eventBase, std::int32_t eventId,
+                                                void *eventData)
+    { static_cast<KNetworkManager *>(arg)->handleWIFIEvent(eventBase, eventId, eventData); };
 
     // 드라이버를 시작하기 전에 콜백을 등록하여 초기 이벤트도 처리합니다.
     result = esp_event_handler_instance_register(WIFI_EVENT, WIFI_EVENT_STA_CONNECTED, eventHandler, this,
@@ -312,7 +312,7 @@ esp_err_t KNetworkManager::WIFIInit(esp_event_handler_t eventHandler) noexcept
     return ESP_OK;
 }
 
-esp_err_t KNetworkManager::WIFIDeinit() noexcept
+esp_err_t KNetworkManager::Deinit() noexcept
 {
     this->wifiDisconnectRequested.store(true);
     this->wifiConnected.store(false);

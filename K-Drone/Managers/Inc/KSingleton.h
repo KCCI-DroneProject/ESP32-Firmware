@@ -1,11 +1,14 @@
 #pragma once
 
+#include "esp_err.h"
+
 namespace KDrone
 {
-template <typename T> class KSingleton
+template <typename T> 
+class KSingleton
 {
   public:
-    static T &getInstance() noexcept
+    static T &GetInstance() noexcept
     {
         static T instance;
         return instance;
@@ -16,9 +19,12 @@ template <typename T> class KSingleton
     KSingleton(KSingleton &&) = delete;
     KSingleton &operator=(KSingleton &&) = delete;
 
+    virtual esp_err_t Init() = 0;
+    virtual esp_err_t Deinit() = 0;
+
   protected:
     KSingleton() = default;
-    ~KSingleton() = default;
+    virtual ~KSingleton() = default;
 };
 } // namespace KDrone
 

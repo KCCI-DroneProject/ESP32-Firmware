@@ -8,7 +8,6 @@
 #include <cstdint>
 
 #include "esp_err.h"
-#include "esp_event.h"
 #include "freertos/FreeRTOS.h"
 
 namespace KDrone
@@ -72,7 +71,6 @@ class KNetworkTask final
     KNetworkTask() = default;
 
     static void networkTaskFun(void *arg);
-    static void wifiEvnetHandler(void *arg, esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept;
 
     static constexpr std::uint32_t kStackBytes = 4096;
     static constexpr UBaseType_t kPriority = 5;

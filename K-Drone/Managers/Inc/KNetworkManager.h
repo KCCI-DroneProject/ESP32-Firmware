@@ -20,10 +20,10 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
     // 정수의 메모리를 그대로 복사하지 않고, 직렬화할 때 Big-endian으로 기록합니다.
     static constexpr std::uint16_t kPacketMagic = 0x4B43U;
 
-    esp_err_t WIFIInit(esp_event_handler_t eventHandler) noexcept;
+    esp_err_t Init() noexcept override;
+    esp_err_t Deinit() noexcept override;
     esp_err_t WIFIConnect() noexcept;
     esp_err_t WIFIDisconnect() noexcept;
-    esp_err_t WIFIDeinit() noexcept;
     bool isWIFIConnected() const noexcept;
     bool isIPReady() const noexcept;
 
@@ -34,11 +34,10 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
     esp_err_t UDPDeinit() noexcept;
     bool isUDPReady() const noexcept;
 
-    void handleWIFIEvent(esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept;
-
   private:
     K_DECLARE_SINGLETON(KNetworkManager);
 
+    void handleWIFIEvent(esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept;
     esp_err_t setInitWIFIConfig() noexcept;
     esp_err_t setWIFIConfig(const char ssid[], const char password[]) noexcept;
 

@@ -4,22 +4,68 @@
 #include "esp_timer.h"
 using namespace KDrone;
 
+namespace
+{
+camera_config_t createCameraConfig()
+{
+    camera_config_t config{};
+
+    config.pin_pwdn = 9;
+    config.pin_reset = 11;
+    config.pin_xclk = 8;
+
+    // 카메라 드라이버가 이 핀으로 I2C를 초기화합니다.
+    config.pin_sccb_sda = 13;
+    config.pin_sccb_scl = 3;
+
+    config.pin_d0 = 7;
+    config.pin_d1 = 5;
+    config.pin_d2 = 4;
+    config.pin_d3 = 6;
+    config.pin_d4 = 15;
+    config.pin_d5 = 17;
+    config.pin_d6 = 18;
+    config.pin_d7 = 12;
+
+    config.pin_vsync = 10;
+    config.pin_href = 40;
+    config.pin_pclk = 16;
+
+    config.xclk_freq_hz = 15000000;
+    config.ledc_timer = LEDC_TIMER_0;
+    config.ledc_channel = LEDC_CHANNEL_0;
+
+    config.pixel_format = PIXFORMAT_JPEG;
+    config.frame_size = FRAMESIZE_HVGA; // 480x320
+    config.jpeg_quality = 8;            // OV2640은 값이 작을수록 JPEG 압축 손실이 줄어듭니다.
+    // VGA JPEG 프레임당 PSRAM 버퍼 크기는 128 KiB입니다.
+    config.jpeg_buffer_size = 256 * 1024;
+
+    config.fb_count = kCameraFrameBufferCount;
+    config.fb_location = CAMERA_FB_IN_PSRAM;
+    config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+
+    return config;
+}
+} // namespace
+
 KCameraManager::~KCameraManager() noexcept
 {
-    const esp_err_t err = deinitialize();
+    const esp_err_t err = Deinit();
     if (err != ESP_OK)
     {
         ESP_LOGE(TAG, "failed to Deinitialize : %s", esp_err_to_name(err));
     }
 }
 
-esp_err_t KCameraManager::initialize(const camera_config_t &config)
+esp_err_t KCameraManager::Init()
 {
     if (isInitialized || esp_camera_sensor_get() != nullptr)
     {
         ESP_LOGE(TAG, "failed to get esp camera sensor. Or camera is running already\n");
         return ESP_ERR_INVALID_STATE;
     }
+    const camera_config_t config = createCameraConfig();
     esp_err_t err = validateConfig(config);
     if (err != ESP_OK)
     {
@@ -43,7 +89,7 @@ esp_err_t KCameraManager::initialize(const camera_config_t &config)
     return ESP_OK;
 }
 
-esp_err_t KCameraManager::deinitialize()
+esp_err_t KCameraManager::Deinit()
 {
     if (!isInitialized)
     {

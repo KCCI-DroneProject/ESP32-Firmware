@@ -38,8 +38,8 @@ constexpr std::size_t kCameraFrameBufferCount = 2;
 class KCameraManager final : public KSingleton<KCameraManager>
 {
   public:
-    esp_err_t initialize(const camera_config_t &config);
-    esp_err_t deinitialize();
+    esp_err_t Init() override;
+    esp_err_t Deinit() override;
     esp_err_t acquireFrame(Frame &outFrame);
     esp_err_t releaseFrame(Frame &frame) noexcept;
     esp_err_t initializeNightVision();

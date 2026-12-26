@@ -24,7 +24,7 @@ std::array<std::uint8_t, FramePacket::kMaxDatagramBytes> KNetworkTask::txBuffer{
 
 esp_err_t KNetworkTask::start(const FrameQueues &queues)
 {
-    if (!KNetworkManager::getInstance().isUDPReady())
+    if (!KNetworkManager::GetInstance().isUDPReady())
         return ESP_ERR_INVALID_STATE;
     if (queues.readyFrames == nullptr || queues.returnedFrames == nullptr)
     {
@@ -173,25 +173,13 @@ esp_err_t KNetworkTask::sendFrame(KNetworkManager &manager, const Frame &frame) 
     return ESP_OK;
 }
 
-void KNetworkTask::wifiEvnetHandler(void *arg, esp_event_base_t eventBase, std::int32_t eventId,
-                                    void *eventData) noexcept
-{
-    if (arg == nullptr)
-    {
-        return;
-    }
-
-    KNetworkManager &manager = *static_cast<KNetworkManager *>(arg);
-    manager.handleWIFIEvent(eventBase, eventId, eventData);
-}
-
 esp_err_t KNetworkTask::initNetwork()
 {
     if (isStarted.load())
         return ESP_ERR_INVALID_STATE;
-    auto &manager = KNetworkManager::getInstance();
-    // WIFIInit 내부에서 기존 SSID/password로 setWIFIConfig를 호출합니다.
-    esp_err_t result = manager.WIFIInit(&KNetworkTask::wifiEvnetHandler);
+    auto &manager = KNetworkManager::GetInstance();
+    // Init 내부에서 기존 SSID/password로 setWIFIConfig를 호출합니다.
+    esp_err_t result = manager.Init();
     if (result == ESP_OK)
         result = manager.WIFIConnect();
     const TickType_t startedAt = xTaskGetTickCount();
@@ -215,9 +203,9 @@ esp_err_t KNetworkTask::deInitNetwork()
 {
     if (isStarted.load())
         return ESP_ERR_INVALID_STATE;
-    auto &manager = KNetworkManager::getInstance();
+    auto &manager = KNetworkManager::GetInstance();
     const auto udpResult = manager.UDPDeinit();
-    const auto wifiResult = manager.WIFIDeinit();
+    const auto wifiResult = manager.Deinit();
     return udpResult != ESP_OK ? udpResult : wifiResult;
 }
 
@@ -227,7 +215,7 @@ bool KNetworkTask::checkStopRequested() noexcept { return isStopRequested.load()
 void KNetworkTask::networkTaskFun(void *arg)
 {
     (void)arg;
-    auto &manager = KNetworkManager::getInstance();
+    auto &manager = KNetworkManager::GetInstance();
     auto &cameraTask = KCameraTask::getInstance();
     TickType_t lastUDPAttempt = xTaskGetTickCount();
     ESP_LOGI(kNetworkTaskTag, "network task started on core=%d", static_cast<int>(xPortGetCoreID()));

@@ -1,6 +1,5 @@
 #include "KCameraTask.h"
 #include "KCameraManager.h"
-#include "esp_camera.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "freertos/projdefs.h"
@@ -9,53 +8,6 @@
 #include <cinttypes>
 
 using namespace KDrone;
-
-namespace KDrone
-{
-
-camera_config_t createCameraConfig()
-{
-    camera_config_t config{};
-
-    config.pin_pwdn = 9;
-    config.pin_reset = 11;
-    config.pin_xclk = 8;
-
-    // 카메라 드라이버가 이 핀으로 I2C를 초기화합니다.
-    config.pin_sccb_sda = 13;
-    config.pin_sccb_scl = 3;
-
-    config.pin_d0 = 7;
-    config.pin_d1 = 5;
-    config.pin_d2 = 4;
-    config.pin_d3 = 6;
-    config.pin_d4 = 15;
-    config.pin_d5 = 17;
-    config.pin_d6 = 18;
-    config.pin_d7 = 12;
-
-    config.pin_vsync = 10;
-    config.pin_href = 40;
-    config.pin_pclk = 16;
-
-    config.xclk_freq_hz = 15000000;
-    config.ledc_timer = LEDC_TIMER_0;
-    config.ledc_channel = LEDC_CHANNEL_0;
-
-    config.pixel_format = PIXFORMAT_JPEG;
-    config.frame_size = FRAMESIZE_HVGA; // 480x320
-    config.jpeg_quality = 8;            // OV2640은 값이 작을수록 JPEG 압축 손실이 줄어듭니다.
-    // VGA JPEG 프레임당 PSRAM 버퍼 크기는 128 KiB입니다.
-    config.jpeg_buffer_size = 256 * 1024;
-
-    config.fb_count = kCameraFrameBufferCount;
-    config.fb_location = CAMERA_FB_IN_PSRAM;
-    config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
-
-    return config;
-}
-
-} // namespace KDrone
 
 esp_err_t KCameraTask::start(const FrameQueues &queues)
 {
@@ -80,7 +32,7 @@ esp_err_t KCameraTask::start(const FrameQueues &queues)
     task.isRunning.store(false);
     task.isStopRequested.store(false);
     task.frameQueues = queues;
-    if (!KCameraManager::getInstance().checkIsInitialized())
+    if (!KCameraManager::GetInstance().checkIsInitialized())
     {
         task.isStarted.store(false);
         return ESP_ERR_INVALID_STATE;
@@ -131,25 +83,23 @@ void KCameraTask::taskEntry(void *arg)
     }
     vTaskDelete(nullptr);
 }
-void KCameraTask::initConfig(const camera_config_t &config) { this->cameraConfig = config; }
 esp_err_t KCameraTask::initCamera()
 {
     if (isStarted.load())
         return ESP_ERR_INVALID_STATE;
-    initConfig(createCameraConfig());
-    return KCameraManager::getInstance().initialize(cameraConfig);
+    return KCameraManager::GetInstance().Init();
 }
 
 esp_err_t KCameraTask::deInitCamera()
 {
     if (isStarted.load())
         return ESP_ERR_INVALID_STATE;
-    return KCameraManager::getInstance().deinitialize();
+    return KCameraManager::GetInstance().Deinit();
 }
 
 void KCameraTask::run()
 {
-    KCameraManager &manager = KCameraManager::getInstance();
+    KCameraManager &manager = KCameraManager::GetInstance();
     TimerHandle_t lightTimer = nullptr;
     auto lightResult = manager.initializeNightVision();
     if (lightResult == ESP_OK)
