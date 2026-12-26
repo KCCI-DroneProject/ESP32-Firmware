@@ -13,9 +13,8 @@ class KApp final
     KApp &operator=(const KApp &) = delete;
 
     esp_err_t Init();
-    esp_err_t Start();
-    esp_err_t End();
-    bool ShouldStop() const noexcept;
+    esp_err_t Run();
+    esp_err_t Deinit();
 
   private:
     esp_err_t InitializeTokayPower();
@@ -25,6 +24,5 @@ class KApp final
     FrameQueues frameQueues{};
     bool cameraInitialized = false;
     bool networkInitialized = false;
-    bool started = false;
 };
 }

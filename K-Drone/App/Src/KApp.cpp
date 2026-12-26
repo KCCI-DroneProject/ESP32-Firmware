@@ -34,57 +34,49 @@ esp_err_t KApp::Init()
     frameQueues.returnedFrames = xQueueCreate(kReturnedFrameQueueLength, sizeof(Frame));
     if (!frameQueues.readyFrames || !frameQueues.returnedFrames)
     {
-        End();
+        Deinit();
         return ESP_ERR_NO_MEM;
     }
     result = networkTask.InitNetwork();
     if (result != ESP_OK)
     {
-        End();
+        Deinit();
         return result;
     }
     networkInitialized = true;
     result = cameraTask.InitCamera();
     if (result != ESP_OK)
     {
-        End();
+        Deinit();
         return result;
     }
     cameraInitialized = true;
     return ESP_OK;
 }
 
-esp_err_t KApp::Start()
+esp_err_t KApp::Run()
 {
-    if (!cameraInitialized || !networkInitialized || started)
+    if (!cameraInitialized || !networkInitialized)
         return ESP_ERR_INVALID_STATE;
     auto result = networkTask.Start(frameQueues);
     if (result == ESP_OK)
         result = cameraTask.Start(frameQueues);
     if (result != ESP_OK)
-    {
-        End();
         return result;
-    }
     cameraTask.SetNetworkReady(true);
-    started = true;
+
+    while (!networkTask.CheckStopRequested() && networkTask.CheckIsStarted() && cameraTask.CheckIsStarted())
+        vTaskDelay(pdMS_TO_TICKS(100));
     return ESP_OK;
 }
 
-bool KApp::ShouldStop() const noexcept
-{
-    return !started || networkTask.CheckStopRequested() ||
-           !networkTask.CheckIsStarted() || !cameraTask.CheckIsStarted();
-}
-
-esp_err_t KApp::End()
+esp_err_t KApp::Deinit()
 {
     cameraTask.RequestStop();
     networkTask.End();
     // 카메라가 모든 버퍼를 돌려받을 때까지 Network Task의 반환 처리를 유지합니다.
     while (cameraTask.CheckIsStarted() || networkTask.CheckIsStarted())
         vTaskDelay(pdMS_TO_TICKS(100));
-    started = false;
 
     esp_err_t result = ESP_OK;
     if (cameraInitialized)
