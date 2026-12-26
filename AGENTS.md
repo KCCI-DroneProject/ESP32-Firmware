@@ -8,7 +8,7 @@
 ## 폴더 구조
 | 경로 | 내용 | 수정 |
 | --- | --- | --- |
-| `K-Drone/KMain.cpp` | ESP-IDF 진입점(`app_main`). `App`만 실행한다 | 자유 |
+| `K-Drone/KMain.cpp` | ESP-IDF 진입점(`app_main`). `KApp`만 실행한다 | 자유 |
 | `K-Drone/App/` | 큐와 Task의 생성, 시작·종료 순서 | 자유 |
 | `K-Drone/Tasks/` | FreeRTOS Task | 자유 |
 | `K-Drone/Managers/` | 카메라, 네트워크처럼 하나뿐인 자원을 관리하는 싱글턴 | 자유 |
@@ -17,11 +17,11 @@
 | `managed_components/`, `build*/`, `sdkconfig` | 자동 생성 (Git 제외) | 수정하지 않는다 |
 
 - 모듈마다 헤더는 `Inc/`, 소스는 `Src/`에 둔다. `.cpp`를 추가하면 `CMakeLists.txt`의 `SRCS`에, 새 `Inc/` 폴더를 만들면 `INCLUDE_DIRS`에 등록한다.
-- 설정을 바꿀 때는 `sdkconfig`가 아니라 `sdkconfig.defaults`를 고친다. 핀 번호는 `KCameraManager.cpp`, `App.cpp`, `KIrControl.cpp`를 확인한다.
+- 설정을 바꿀 때는 `sdkconfig`가 아니라 `sdkconfig.defaults`를 고친다. 핀 번호는 `KCameraManager.cpp`, `KApp.cpp`, `KIrControl.cpp`를 확인한다.
 
 ### 계층 규칙
 - 의존 방향은 App → Tasks → Managers → Drivers다. 아래 계층은 위 계층을 모르게 작성한다.
-- Task끼리 직접 참조하지 않는다. 데이터와 신호는 `App`이 만든 큐·이벤트 그룹으로 주고받는다. (기존 `KNetworkTask` → `KCameraTask` 참조는 정리 대상이다)
+- Task끼리 직접 참조하지 않는다. 데이터와 신호는 `KApp`이 만든 큐·이벤트 그룹으로 주고받는다. (기존 `KNetworkTask` → `KCameraTask` 참조는 정리 대상이다)
 - 싱글턴은 Manager에만 쓴다. `KSingleton<T>`를 public 상속하고 private 영역에 `K_DECLARE_SINGLETON(클래스명);`을 선언한 뒤 `Init()`, `Deinit()`, 소멸자를 구현한다.
 
 ### 이름 규칙

@@ -5,12 +5,12 @@
 
 namespace KDrone
 {
-class App final
+class KApp final
 {
   public:
-    App();
-    App(const App &) = delete;
-    App &operator=(const App &) = delete;
+    KApp();
+    KApp(const KApp &) = delete;
+    KApp &operator=(const KApp &) = delete;
 
     esp_err_t init();
     esp_err_t start();

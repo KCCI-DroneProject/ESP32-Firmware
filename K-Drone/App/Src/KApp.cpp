@@ -1,15 +1,15 @@
-#include "App.h"
+#include "KApp.h"
 #include "driver/gpio.h"
 #include "freertos/task.h"
 
 namespace KDrone
 {
-App::App()
+KApp::KApp()
     : cameraTask(KCameraTask::getInstance()), networkTask(KNetworkTask::getInstance())
 {
 }
 
-esp_err_t App::initializeTokayPower()
+esp_err_t KApp::initializeTokayPower()
 {
     constexpr gpio_num_t powerEnablePin = GPIO_NUM_14;
     gpio_config_t config{};
@@ -22,7 +22,7 @@ esp_err_t App::initializeTokayPower()
     return result == ESP_OK ? gpio_config(&config) : result;
 }
 
-esp_err_t App::init()
+esp_err_t KApp::init()
 {
     if (frameQueues.readyFrames || frameQueues.returnedFrames)
         return ESP_ERR_INVALID_STATE;
@@ -54,7 +54,7 @@ esp_err_t App::init()
     return ESP_OK;
 }
 
-esp_err_t App::start()
+esp_err_t KApp::start()
 {
     if (!cameraInitialized || !networkInitialized || started)
         return ESP_ERR_INVALID_STATE;
@@ -71,13 +71,13 @@ esp_err_t App::start()
     return ESP_OK;
 }
 
-bool App::shouldStop() const noexcept
+bool KApp::shouldStop() const noexcept
 {
     return !started || networkTask.checkStopRequested() ||
            !networkTask.checkIsStarted() || !cameraTask.checkIsStarted();
 }
 
-esp_err_t App::end()
+esp_err_t KApp::end()
 {
     cameraTask.requestStop();
     networkTask.end();

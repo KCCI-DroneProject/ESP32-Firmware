@@ -1,10 +1,10 @@
-#include "App.h"
+#include "KApp.h"
 #include "esp_log.h"
 #include "freertos/task.h"
 
 extern "C" void app_main(void)
 {
-    static KDrone::App app;
+    static KDrone::KApp app;
     esp_err_t result;
     while ((result = app.init()) != ESP_OK)
     {

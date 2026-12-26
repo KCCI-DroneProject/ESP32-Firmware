@@ -6,7 +6,7 @@ if(DEFINED COMPONENT_DIR)
     idf_component_register(
         SRCS
             "K-Drone/KMain.cpp"
-            "K-Drone/App/Src/App.cpp"
+            "K-Drone/App/Src/KApp.cpp"
             "K-Drone/Drivers/Src/KLightSensor.cpp"
             "K-Drone/Drivers/Src/KIrControl.cpp"
             "K-Drone/Managers/Src/KCameraManager.cpp"
