@@ -92,7 +92,7 @@ K_COMMAND(sys, tick, "", "print uptime in ms")
 }
 ```
 
-로그가 많아 입력이 섞여 보이면 `sys log 2`로 로그를 줄입니다.
+부팅 직후 로그 레벨은 정보(3)입니다. 프레임마다 나오는 로그는 `sys log 4`로 켜고 `sys log 3`으로 끕니다.
 
 ## 설정 위치
 

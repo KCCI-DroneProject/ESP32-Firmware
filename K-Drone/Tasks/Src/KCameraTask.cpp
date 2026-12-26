@@ -144,7 +144,7 @@ bool KCameraTask::ProcessFrame(Frame &frame)
     }
     // 전송 성공 후에는 Network Task가 반환할 때까지 이 버퍼를 사용하지 않습니다.
     frame = {};
-    KLOG_INFO("frame queued: id=%" PRIu32 " resolution=%zu*%zu size=%zu", metadata.frameId,
-              metadata.width, metadata.height, metadata.payloadSize);
+    KLOG_DEBUG("frame queued: id=%" PRIu32 " resolution=%zu*%zu size=%zu", metadata.frameId,
+               metadata.width, metadata.height, metadata.payloadSize);
     return true;
 }
