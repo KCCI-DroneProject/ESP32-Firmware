@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.16)
 if(DEFINED COMPONENT_DIR)
     idf_component_register(
         SRCS
-            "app_main.cpp"
+            "K-Drone/KMain.cpp"
             "K-Drone/App/Src/App.cpp"
             "K-Drone/Drivers/Src/KLightSensor.cpp"
             "K-Drone/Drivers/Src/KIrControl.cpp"

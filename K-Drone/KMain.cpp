@@ -8,7 +8,7 @@ extern "C" void app_main(void)
     esp_err_t result;
     while ((result = app.init()) != ESP_OK)
     {
-        ESP_LOGW("app_main", "initialization failed: %s; retrying in 1 second",
+        ESP_LOGW("KMain", "initialization failed: %s; retrying in 1 second",
                  esp_err_to_name(result));
         vTaskDelay(pdMS_TO_TICKS(1000));
     }

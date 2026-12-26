@@ -8,7 +8,7 @@
 ## 폴더 구조
 | 경로 | 내용 | 수정 |
 | --- | --- | --- |
-| `app_main.cpp` | ESP-IDF 진입점. `App`만 실행한다 | 자유 |
+| `K-Drone/KMain.cpp` | ESP-IDF 진입점(`app_main`). `App`만 실행한다 | 자유 |
 | `K-Drone/App/` | 큐와 Task의 생성, 시작·종료 순서 | 자유 |
 | `K-Drone/Tasks/` | FreeRTOS Task | 자유 |
 | `K-Drone/Managers/` | 카메라, 네트워크처럼 하나뿐인 자원을 관리하는 싱글턴 | 자유 |

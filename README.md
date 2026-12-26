@@ -18,14 +18,14 @@ ESP32/
     ├── include/              # 헤더 파일: 외부 인터페이스 및 타입 선언
     │   └── KCameraManager.h
     └── src/                  # 구현 파일
-        ├── app_main.cpp      # C linkage를 사용하는 ESP-IDF 진입점
+        ├── KMain.cpp         # C linkage를 사용하는 ESP-IDF 진입점
         └── KCameraManager.cpp
 ```
 
 위 구조는 현재 빌드 대상을 표시합니다. 이전 C 기반 `camera_task.c`,
 `frame_processor.c` 및 관련 헤더는 보존하되 현재 빌드 목록에서 제외합니다.
 
-`app_main.cpp`는 ESP-IDF가 호출하는 진입점이므로 별도 헤더를 두지 않습니다.
+`KMain.cpp`는 ESP-IDF가 호출하는 진입점이므로 별도 헤더를 두지 않습니다.
 진입점은 `extern "C" void app_main(void)`로 정의합니다.
 클래스는 같은 이름의 `.h`와 `.cpp`를 각각 `include/`, `src/`에 배치합니다.
 헤더에 함수 구현을 작성하지 않고, 공개할 선언만 작성합니다.
