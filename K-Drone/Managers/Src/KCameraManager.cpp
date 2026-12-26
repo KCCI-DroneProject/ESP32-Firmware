@@ -161,8 +161,6 @@ esp_err_t KCameraManager::ReleaseFrame(Frame &frame) noexcept
     return ESP_ERR_INVALID_ARG;
 }
 
-bool KCameraManager::CheckIsInitialized() const noexcept { return isInitialized; }
-
 bool KCameraManager::HasAcquiredFrame() const noexcept
 {
     for (const auto &slot : acquiredFrames)

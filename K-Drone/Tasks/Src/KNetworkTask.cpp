@@ -42,8 +42,6 @@ esp_err_t KNetworkTask::Start(const FrameQueues &queues)
     return ESP_OK;
 }
 
-void KNetworkTask::End() noexcept { isStopRequested.store(true); }
-
 esp_err_t KNetworkTask::ConstructPacket(const struct Frame &frame, struct FramePacket &outPacket,
                                         std::uint8_t chunkIndex) noexcept
 {
@@ -201,9 +199,6 @@ esp_err_t KNetworkTask::DeinitNetwork()
     const auto wifiResult = manager.Deinit();
     return udpResult != ESP_OK ? udpResult : wifiResult;
 }
-
-bool KNetworkTask::CheckIsStarted() const noexcept { return isStarted.load(); }
-bool KNetworkTask::CheckStopRequested() const noexcept { return isStopRequested.load(); }
 
 void KNetworkTask::NetworkTaskFun(void *arg)
 {

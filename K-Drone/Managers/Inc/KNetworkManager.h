@@ -24,15 +24,15 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
     esp_err_t Deinit() noexcept override;
     esp_err_t WIFIConnect() noexcept;
     esp_err_t WIFIDisconnect() noexcept;
-    bool IsWIFIConnected() const noexcept;
-    bool IsIPReady() const noexcept;
+    bool IsWIFIConnected() const noexcept { return wifiConnected.load(); }
+    bool IsIPReady() const noexcept { return wifiConnected.load() && ipReady.load(); }
 
     // UDP 함수와 상태 조회는 Network Task 하나에서 순차적으로 호출합니다.
     // 초기화 성공은 로컬 소켓 준비를 뜻하며 상대 프로그램의 수신을 보장하지 않습니다.
     esp_err_t UDPInit(const char *serverIp, std::uint16_t serverPort) noexcept;
     esp_err_t Send(const std::uint8_t *data, std::size_t size) noexcept;
     esp_err_t UDPDeinit() noexcept;
-    bool IsUDPReady() const noexcept;
+    bool IsUDPReady() const noexcept { return IsIPReady() && udpSocket >= 0; }
 
   private:
     K_DECLARE_SINGLETON(KNetworkManager);

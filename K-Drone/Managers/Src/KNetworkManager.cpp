@@ -25,15 +25,6 @@ KNetworkManager::~KNetworkManager()
     }
 }
 
-bool KNetworkManager::IsWIFIConnected() const noexcept { return this->wifiConnected.load(); }
-
-bool KNetworkManager::IsIPReady() const noexcept { return this->wifiConnected.load() && this->ipReady.load(); }
-
-bool KNetworkManager::IsUDPReady() const noexcept
-{
-    return this->IsIPReady() && this->udpSocket >= 0;
-}
-
 esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPort) noexcept
 {
     if (serverIp == nullptr || serverPort == 0)

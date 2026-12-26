@@ -20,8 +20,8 @@ class KCameraTask final
     esp_err_t DeinitCamera();
     esp_err_t Start(const FrameQueues &queues);
     void RequestStop() noexcept;
-    bool CheckIsRunning() const noexcept;
-    bool CheckIsStarted() const noexcept;
+    bool CheckIsRunning() const noexcept { return isRunning.load(); }
+    bool CheckIsStarted() const noexcept { return isStarted.load(); }
 
   private:
     static constexpr BaseType_t kCoreId = 1;

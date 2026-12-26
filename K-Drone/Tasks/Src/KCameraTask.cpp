@@ -50,9 +50,6 @@ void KCameraTask::RequestStop() noexcept
         xEventGroupSetBits(frameQueues.captureEvents, CAPTURE_STOP_BIT);
 }
 
-bool KCameraTask::CheckIsRunning() const noexcept { return this->isRunning.load(); }
-bool KCameraTask::CheckIsStarted() const noexcept { return this->isStarted.load(); }
-
 void KCameraTask::TaskEntry(void *arg)
 {
     if (arg != nullptr)

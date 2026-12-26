@@ -54,11 +54,11 @@ class KNetworkTask final
     // InitNetwork가 Wi-Fi/IP/UDP를 준비한 뒤 Start로 송신 태스크를 생성합니다.
     esp_err_t InitNetwork();
     esp_err_t DeinitNetwork();
-    bool CheckIsStarted() const noexcept;
-    bool CheckStopRequested() const noexcept;
+    bool CheckIsStarted() const noexcept { return isStarted.load(); }
+    bool CheckStopRequested() const noexcept { return isStopRequested.load(); }
     esp_err_t Start(const FrameQueues &queues);
     // 실행 중인 Task에 종료를 요청합니다. 자원 정리는 Task에서 수행합니다.
-    void End() noexcept;
+    void End() noexcept { isStopRequested.store(true); }
     KNetworkTask() = default;
     KNetworkTask(const KNetworkTask &) = delete;
     KNetworkTask &operator=(const KNetworkTask &) = delete;
