@@ -25,7 +25,7 @@ KNetworkManager::~KNetworkManager()
     }
 }
 
-esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPort) noexcept
+esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPort)
 {
     if (serverIp == nullptr || serverPort == 0)
     {
@@ -72,7 +72,7 @@ esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPor
     return ESP_OK;
 }
 
-esp_err_t KNetworkManager::Send(const std::uint8_t *data, std::size_t size) noexcept
+esp_err_t KNetworkManager::Send(const std::uint8_t *data, std::size_t size)
 {
     if (data == nullptr)
     {
@@ -106,7 +106,7 @@ esp_err_t KNetworkManager::Send(const std::uint8_t *data, std::size_t size) noex
     return static_cast<std::size_t>(sent) == size ? ESP_OK : ESP_FAIL;
 }
 
-esp_err_t KNetworkManager::UDPDeinit() noexcept
+esp_err_t KNetworkManager::UDPDeinit()
 {
     const int descriptor = this->udpSocket;
     this->udpSocket = -1;
@@ -119,7 +119,7 @@ esp_err_t KNetworkManager::UDPDeinit() noexcept
     return ESP_OK;
 }
 
-void KNetworkManager::HandleWIFIEvent(esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept
+void KNetworkManager::HandleWIFIEvent(esp_event_base_t eventBase, std::int32_t eventId, void *eventData)
 {
     if (eventBase == IP_EVENT)
     {
@@ -172,13 +172,13 @@ void KNetworkManager::HandleWIFIEvent(esp_event_base_t eventBase, std::int32_t e
     }
 }
 
-esp_err_t KNetworkManager::SetInitWIFIConfig() noexcept
+esp_err_t KNetworkManager::SetInitWIFIConfig()
 {
     this->InitWIFIConfig = WIFI_INIT_CONFIG_DEFAULT();
     return ESP_OK;
 }
 
-esp_err_t KNetworkManager::SetWIFIConfig(const char ssid[], const char pwd[]) noexcept
+esp_err_t KNetworkManager::SetWIFIConfig(const char ssid[], const char pwd[])
 {
     strncpy((char *)this->wifiConfig.sta.ssid, ssid, sizeof(this->wifiConfig.sta.ssid) - 1);
     this->wifiConfig.sta.ssid[sizeof(this->wifiConfig.sta.ssid) - 1] = '\0';
@@ -188,7 +188,7 @@ esp_err_t KNetworkManager::SetWIFIConfig(const char ssid[], const char pwd[]) no
     return ESP_OK;
 }
 
-esp_err_t KNetworkManager::Init() noexcept
+esp_err_t KNetworkManager::Init()
 {
     if (this->wifiNetif != nullptr || this->wifiInitialized.load())
     {
@@ -302,7 +302,7 @@ esp_err_t KNetworkManager::Init() noexcept
     return ESP_OK;
 }
 
-esp_err_t KNetworkManager::Deinit() noexcept
+esp_err_t KNetworkManager::Deinit()
 {
     this->wifiDisconnectRequested.store(true);
     this->wifiConnected.store(false);
@@ -387,7 +387,7 @@ esp_err_t KNetworkManager::Deinit() noexcept
     return ESP_OK;
 }
 
-esp_err_t KNetworkManager::WIFIConnect() noexcept
+esp_err_t KNetworkManager::WIFIConnect()
 {
     if (!this->wifiStarted.load())
     {
@@ -404,7 +404,7 @@ esp_err_t KNetworkManager::WIFIConnect() noexcept
     return ESP_OK;
 }
 
-esp_err_t KNetworkManager::WIFIDisconnect() noexcept
+esp_err_t KNetworkManager::WIFIDisconnect()
 {
     this->wifiDisconnectRequested.store(true);
     this->wifiConnected.store(false);

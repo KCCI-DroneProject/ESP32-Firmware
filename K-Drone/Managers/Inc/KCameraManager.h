@@ -40,13 +40,13 @@ class KCameraManager final : public KSingleton<KCameraManager>
     esp_err_t Init() override;
     esp_err_t Deinit() override;
     esp_err_t AcquireFrame(Frame &outFrame);
-    esp_err_t ReleaseFrame(Frame &frame) noexcept;
+    esp_err_t ReleaseFrame(Frame &frame);
     esp_err_t InitializeNightVision();
     void SampleAmbientLight();
     void StopNightVision();
-    bool CheckIsInitialized() const noexcept { return isInitialized; }
-    bool HasAcquiredFrame() const noexcept;
-    bool CanAcquireFrame() const noexcept;
+    bool CheckIsInitialized() const { return isInitialized; }
+    bool HasAcquiredFrame() const;
+    bool CanAcquireFrame() const;
 
   private:
     K_DECLARE_SINGLETON(KCameraManager);

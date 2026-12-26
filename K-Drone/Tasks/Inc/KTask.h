@@ -18,9 +18,9 @@ class KTask
     KTask &operator=(const KTask &) = delete;
 
     // 종료를 요청만 합니다. 실제로 끝났는지는 CheckIsStarted()로 확인합니다.
-    virtual void RequestStop() noexcept { isStopRequested.store(true); }
-    bool CheckIsStarted() const noexcept { return isStarted.load(); }
-    bool CheckStopRequested() const noexcept { return isStopRequested.load(); }
+    virtual void RequestStop() { isStopRequested.store(true); }
+    bool CheckIsStarted() const { return isStarted.load(); }
+    bool CheckStopRequested() const { return isStopRequested.load(); }
 
   protected:
     esp_err_t StartTask(const char *name, std::uint32_t stackBytes, UBaseType_t priority, BaseType_t coreId);

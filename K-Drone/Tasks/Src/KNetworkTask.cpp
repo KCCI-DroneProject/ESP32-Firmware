@@ -32,7 +32,7 @@ esp_err_t KNetworkTask::Start(const FrameQueues &queues)
 }
 
 esp_err_t KNetworkTask::ConstructPacket(const struct Frame &frame, struct FramePacket &outPacket,
-                                        std::uint8_t chunkIndex) noexcept
+                                        std::uint8_t chunkIndex)
 {
     outPacket = {};
     const FrameMetadata &metadata = frame.metadata;
@@ -70,7 +70,7 @@ esp_err_t KNetworkTask::ConstructPacket(const struct Frame &frame, struct FrameP
 }
 
 esp_err_t KNetworkTask::SerializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
-                                        std::size_t &outSize) noexcept
+                                        std::size_t &outSize)
 {
     outSize = 0;
     const FrameHeader &header = packet.header;
@@ -112,7 +112,7 @@ esp_err_t KNetworkTask::SerializePacket(const FramePacket &packet, std::uint8_t 
     return ESP_OK;
 }
 
-esp_err_t KNetworkTask::SendFrame(KNetworkManager &manager, const Frame &frame) noexcept
+esp_err_t KNetworkTask::SendFrame(KNetworkManager &manager, const Frame &frame)
 {
     FramePacket packet{};
     esp_err_t result = ConstructPacket(frame, packet);

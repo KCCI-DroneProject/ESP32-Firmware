@@ -24,7 +24,7 @@ esp_err_t KCameraTask::Start(const FrameQueues &queues)
     return StartTask("camera task", kStackBytes, kPriority, kCoreId);
 }
 
-void KCameraTask::RequestStop() noexcept
+void KCameraTask::RequestStop()
 {
     KTask::RequestStop();
     // 시작하지 않았거나 이미 끝났으면 핸들이 해제됐을 수 있다.
@@ -134,7 +134,7 @@ void KCameraTask::Run()
     }
 }
 
-bool KCameraTask::ProcessFrame(Frame &frame) noexcept
+bool KCameraTask::ProcessFrame(Frame &frame)
 {
     const FrameMetadata metadata = frame.metadata;
     if (xQueueSend(this->frameQueues.readyFrames, &frame, 0) != pdTRUE)

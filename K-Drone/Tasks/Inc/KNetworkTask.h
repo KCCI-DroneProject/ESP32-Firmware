@@ -65,9 +65,9 @@ class KNetworkTask final : public KTask
     std::array<std::uint8_t, FramePacket::kMaxDatagramBytes> txBuffer{};
     // messageId는 메시지 규격 확정 전까지 0입니다. 기본 호출은 첫 조각을 구성합니다.
     static esp_err_t ConstructPacket(const struct Frame &frame, struct FramePacket &outPacket,
-                                     std::uint8_t chunkIndex = 0) noexcept;
+                                     std::uint8_t chunkIndex = 0);
     static esp_err_t SerializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
-                                     std::size_t &outSize) noexcept;
-    esp_err_t SendFrame(KNetworkManager &manager, const Frame &frame) noexcept;
+                                     std::size_t &outSize);
+    esp_err_t SendFrame(KNetworkManager &manager, const Frame &frame);
 };
 } // namespace KDrone

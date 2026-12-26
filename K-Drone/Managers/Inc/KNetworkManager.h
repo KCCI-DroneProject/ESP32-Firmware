@@ -20,26 +20,26 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
     // 정수의 메모리를 그대로 복사하지 않고, 직렬화할 때 Big-endian으로 기록합니다.
     static constexpr std::uint16_t kPacketMagic = 0x4B43U;
 
-    esp_err_t Init() noexcept override;
-    esp_err_t Deinit() noexcept override;
-    esp_err_t WIFIConnect() noexcept;
-    esp_err_t WIFIDisconnect() noexcept;
-    bool IsWIFIConnected() const noexcept { return wifiConnected.load(); }
-    bool IsIPReady() const noexcept { return wifiConnected.load() && ipReady.load(); }
+    esp_err_t Init() override;
+    esp_err_t Deinit() override;
+    esp_err_t WIFIConnect();
+    esp_err_t WIFIDisconnect();
+    bool IsWIFIConnected() const { return wifiConnected.load(); }
+    bool IsIPReady() const { return wifiConnected.load() && ipReady.load(); }
 
     // UDP 함수와 상태 조회는 Network Task 하나에서 순차적으로 호출합니다.
     // 초기화 성공은 로컬 소켓 준비를 뜻하며 상대 프로그램의 수신을 보장하지 않습니다.
-    esp_err_t UDPInit(const char *serverIp, std::uint16_t serverPort) noexcept;
-    esp_err_t Send(const std::uint8_t *data, std::size_t size) noexcept;
-    esp_err_t UDPDeinit() noexcept;
-    bool IsUDPReady() const noexcept { return IsIPReady() && udpSocket >= 0; }
+    esp_err_t UDPInit(const char *serverIp, std::uint16_t serverPort);
+    esp_err_t Send(const std::uint8_t *data, std::size_t size);
+    esp_err_t UDPDeinit();
+    bool IsUDPReady() const { return IsIPReady() && udpSocket >= 0; }
 
   private:
     K_DECLARE_SINGLETON(KNetworkManager);
 
-    void HandleWIFIEvent(esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept;
-    esp_err_t SetInitWIFIConfig() noexcept;
-    esp_err_t SetWIFIConfig(const char ssid[], const char password[]) noexcept;
+    void HandleWIFIEvent(esp_event_base_t eventBase, std::int32_t eventId, void *eventData);
+    esp_err_t SetInitWIFIConfig();
+    esp_err_t SetWIFIConfig(const char ssid[], const char password[]);
 
     wifi_init_config_t InitWIFIConfig{};
     wifi_config_t wifiConfig{};

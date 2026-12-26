@@ -49,7 +49,7 @@ camera_config_t CreateCameraConfig()
 }
 } // namespace
 
-KCameraManager::~KCameraManager() noexcept
+KCameraManager::~KCameraManager()
 {
     const esp_err_t err = Deinit();
     if (err != ESP_OK)
@@ -146,7 +146,7 @@ esp_err_t KCameraManager::AcquireFrame(Frame &outFrame)
     return ESP_OK;
 }
 
-esp_err_t KCameraManager::ReleaseFrame(Frame &frame) noexcept
+esp_err_t KCameraManager::ReleaseFrame(Frame &frame)
 {
     for (auto &slot : acquiredFrames)
     {
@@ -161,7 +161,7 @@ esp_err_t KCameraManager::ReleaseFrame(Frame &frame) noexcept
     return ESP_ERR_INVALID_ARG;
 }
 
-bool KCameraManager::HasAcquiredFrame() const noexcept
+bool KCameraManager::HasAcquiredFrame() const
 {
     for (const auto &slot : acquiredFrames)
     {
@@ -173,7 +173,7 @@ bool KCameraManager::HasAcquiredFrame() const noexcept
     return false;
 }
 
-bool KCameraManager::CanAcquireFrame() const noexcept
+bool KCameraManager::CanAcquireFrame() const
 {
     if (!isInitialized)
     {

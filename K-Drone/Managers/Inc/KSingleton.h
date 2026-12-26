@@ -8,7 +8,7 @@ template <typename T>
 class KSingleton
 {
   public:
-    static T &GetInstance() noexcept
+    static T &GetInstance()
     {
         static T instance;
         return instance;
@@ -32,4 +32,4 @@ class KSingleton
 #define K_DECLARE_SINGLETON(ClassName)                                                                                 \
     friend class KSingleton<ClassName>;                                                                                \
     ClassName() = default;                                                                                             \
-    ~ClassName() noexcept
+    ~ClassName()
