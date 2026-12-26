@@ -19,18 +19,19 @@ K-Drone/
 ├── KMain.cpp     # ESP-IDF 진입점(app_main). KApp만 실행
 ├── App/          # KApp: 큐와 Task 생성, 시작·종료 순서
 ├── Tasks/        # KTask(공통 부모), KCameraTask, KNetworkTask
+├── Command/      # KSysCmd, KNetCmd: 터미널 CLI 명령
 ├── Managers/     # KCameraManager, KNetworkManager (싱글턴)
 ├── Drivers/      # KLightSensor(조도 센서), KIrControl(IR 필터·LED)
 ├── System/       # KDefine: 펌웨어 버전, 디버그 여부
-└── Utils/        # KLogger: 로그 매크로
+└── Utils/        # KLogger: 로그 매크로, KCmd: CLI 해석기
 ```
 
-의존 방향은 App → Tasks → Managers → Drivers입니다. 모듈마다 헤더는 `Inc/`, 소스는 `Src/`에 있습니다.
+의존 방향은 App → Tasks·Command → Managers → Drivers입니다. 모듈마다 헤더는 `Inc/`, 소스는 `Src/`에 있습니다.
 
 ### 실행 흐름
 
 1. `KApp::Init()`: 카메라 전원, 큐, Wi-Fi 드라이버, 카메라를 준비합니다. 실패하면 1초 뒤 재시작합니다.
-2. `KApp::Run()`: Network Task(코어 0)와 Camera Task(코어 1)를 시작하고, 둘 중 하나가 끝날 때까지 기다립니다.
+2. `KApp::Run()`: Network Task(코어 0)와 Camera Task(코어 1)를 시작하고, 둘 중 하나가 끝날 때까지 기다리며 터미널 명령을 처리합니다.
 3. `KApp::Deinit()`: Camera Task, Network Task 순서로 멈추고 자원을 정리합니다.
 
 두 Task는 서로를 직접 참조하지 않고 `KApp`이 만든 핸들로만 통신합니다.
@@ -67,6 +68,32 @@ idf.py -B build-debug -p COM9 flash monitor
 - 카메라 드라이버(`espressif/esp32-camera`)는 `idf_component.yml`에 선언돼 있어 첫 빌드 때 자동으로 받습니다.
 - debug 빌드는 패닉이 나면 재시작하지 않고 GDB 연결을 기다리며 멈춥니다.
 
+## 터미널 CLI
+
+debug 빌드에서는 `idf.py monitor` 화면에 바로 명령을 입력할 수 있습니다. 형식은 `<그룹> <명령> <인자>`이고 대소문자는 구분하지 않습니다.
+
+| 명령 | 내용 |
+| --- | --- |
+| `sys tick` | 부팅 후 지난 시간(ms) |
+| `sys log [0-4]` | 로그 레벨 확인·변경 (0 없음, 1 오류, 2 경고, 3 정보, 4 디버그) |
+| `sys reboot` | 재시작 |
+| `net status` | Wi-Fi 연결과 IP 상태 |
+| `net disconnect` | Wi-Fi를 끊어 자동 재연결을 시험 |
+
+`help`처럼 없는 명령을 입력하면 전체 명령 목록이, `sys`처럼 그룹만 입력하면 그 그룹의 명령만 나옵니다.
+
+명령은 `K-Drone/Command/Src/`의 `.cpp`에 `K_COMMAND`로 추가합니다. 등록은 자동입니다.
+
+```cpp
+K_COMMAND(sys, tick, "", "print uptime in ms")
+{
+    KCmd::Printf("tick=%lu ms\n", static_cast<unsigned long>(esp_timer_get_time() / 1000));
+    return true; // false를 반환하면 사용법이 출력된다
+}
+```
+
+로그가 많아 입력이 섞여 보이면 `sys log 2`로 로그를 줄입니다.
+
 ## 설정 위치
 
 | 항목 | 파일 |
@@ -74,7 +101,7 @@ idf.py -B build-debug -p COM9 flash monitor
 | Wi-Fi 접속 정보 | `K-Drone/Managers/Src/KNetworkManager.cpp` |
 | 수신 PC 주소와 포트 | `K-Drone/Tasks/Src/KNetworkTask.cpp` |
 | 카메라 핀, 해상도, JPEG 품질 | `K-Drone/Managers/Src/KCameraManager.cpp` |
-| 펌웨어 버전 | `K-Drone/System/Inc/KDefine.h` |
+| 펌웨어 버전, CLI 입력 길이와 확인 주기 | `K-Drone/System/Inc/KDefine.h` |
 
 ## UDP 패킷 형식
 

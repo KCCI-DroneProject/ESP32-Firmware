@@ -1,0 +1,162 @@
+#include "KCmd.h"
+
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <cstdarg>
+#include <cstdio>
+#include <unistd.h>
+
+namespace KDrone
+{
+namespace
+{
+bool IsSameName(std::string_view left, std::string_view right)
+{
+    const auto toLower = [](unsigned char c) { return std::tolower(c); };
+    return std::ranges::equal(left, right, {}, toLower, toLower);
+}
+} // namespace
+
+KCmdItem::KCmdItem(const char *group, const char *name, const char *usage, const char *desc, KHandler handler)
+    : group(group), name(name), usage(usage), desc(desc), handler(handler)
+{
+    KCmd::Register(*this);
+}
+
+void KCmd::Register(KCmdItem &item)
+{
+    if (first == nullptr)
+    {
+        first = &item;
+    }
+    else
+    {
+        tail->next = &item;
+    }
+    tail = &item;
+}
+
+void KCmd::ProcessChar(char c)
+{
+    constexpr char K_ASCII_DELETE = 0x7F;
+
+    if (c == '\r' || c == '\n')
+    {
+        Printf("\n");
+        if (isLineOverflow)
+        {
+            Printf("command too long\n");
+        }
+        else if (lineLength > 0)
+        {
+            Execute({line.data(), lineLength});
+        }
+        lineLength = 0;
+        isLineOverflow = false;
+        return;
+    }
+
+    // 터미널에 따라 백스페이스가 0x08 또는 0x7F로 들어온다.
+    if (c == '\b' || c == K_ASCII_DELETE)
+    {
+        if (lineLength > 0 && !isLineOverflow)
+        {
+            --lineLength;
+            Printf("\b \b");
+        }
+        return;
+    }
+    if (std::iscntrl(static_cast<unsigned char>(c)))
+    {
+        return;
+    }
+
+    Printf("%c", c);
+    if (lineLength < line.size())
+    {
+        line[lineLength++] = c;
+    }
+    else
+    {
+        // 넘치면 줄바꿈까지 버린다.
+        isLineOverflow = true;
+    }
+}
+
+void KCmd::Printf(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    std::vprintf(format, args);
+    va_end(args);
+    // USB 콘솔은 줄바꿈이 없으면 보내지 않고 모아두므로, 입력한 글자가 바로 보이도록 밀어낸다.
+    std::fflush(stdout);
+    fsync(STDOUT_FILENO);
+}
+
+std::string_view KCmd::NextWord(std::string_view &args)
+{
+    const auto skipSpaces = [&args] { args.remove_prefix(std::min(args.find_first_not_of(' '), args.size())); };
+
+    skipSpaces();
+    const std::string_view word = args.substr(0, args.find(' '));
+    args.remove_prefix(word.size());
+    skipSpaces();
+    return word;
+}
+
+std::optional<std::int32_t> KCmd::NextInt(std::string_view &args, std::int32_t min, std::int32_t max)
+{
+    std::string_view rest = args;
+    const std::string_view word = NextWord(rest);
+    const char *const wordEnd = word.data() + word.size();
+
+    std::int32_t value = 0;
+    const auto [parsedEnd, error] = std::from_chars(word.data(), wordEnd, value);
+    if (error != std::errc{} || parsedEnd != wordEnd || value < min || value > max)
+    {
+        return std::nullopt;
+    }
+    args = rest;
+    return value;
+}
+
+void KCmd::Execute(std::string_view args)
+{
+    const auto printItem = [](const char *prefix, const KCmdItem &item)
+    {
+        const char *const separator = item.usage[0] == '\0' ? "" : " ";
+        Printf("%s%s %s%s%s - %s\n", prefix, item.group, item.name, separator, item.usage, item.desc);
+    };
+
+    const std::string_view group = NextWord(args);
+    const std::string_view name = NextWord(args);
+    bool isKnownGroup = false;
+    for (const KCmdItem *item = first; item != nullptr; item = item->next)
+    {
+        if (!IsSameName(group, item->group))
+        {
+            continue;
+        }
+        isKnownGroup = true;
+        if (IsSameName(name, item->name))
+        {
+            if (!item->handler(args))
+            {
+                printItem("usage: ", *item);
+            }
+            return;
+        }
+    }
+
+    // 없는 명령이면 그 그룹의 명령을, 없는 그룹이면 전체 명령을 보여준다.
+    for (const KCmdItem *item = first; item != nullptr; item = item->next)
+    {
+        if (!isKnownGroup || IsSameName(group, item->group))
+        {
+            printItem("  ", *item);
+        }
+    }
+}
+} // namespace KDrone

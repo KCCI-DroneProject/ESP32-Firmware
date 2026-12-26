@@ -9,12 +9,13 @@
 | 경로 | 내용 | 수정 |
 | --- | --- | --- |
 | `K-Drone/KMain.cpp` | ESP-IDF 진입점(`app_main`). `KApp`만 실행한다 | 자유 |
-| `K-Drone/App/` | 큐와 Task의 생성, 시작·종료 순서 | 자유 |
+| `K-Drone/App/` | 큐와 Task의 생성, 시작·종료 순서, CLI 입력 | 자유 |
 | `K-Drone/Tasks/` | FreeRTOS Task | 자유 |
+| `K-Drone/Command/` | 터미널 CLI 명령(`KSysCmd.cpp`, `KNetCmd.cpp`). `K_COMMAND`로 정의하면 자동 등록되며 헤더는 만들지 않는다 | 자유 |
 | `K-Drone/Managers/` | 카메라, 네트워크처럼 하나뿐인 자원을 관리하는 싱글턴 | 자유 |
 | `K-Drone/Drivers/` | 센서, GPIO 등 개별 부품 제어 | 자유 |
 | `K-Drone/System/` | 펌웨어 버전, `K_DEBUG` 등 공통 정의(`KDefine.h`) | 자유 |
-| `K-Drone/Utils/` | 로그(`KLogger.h`) 등 공용 도구 | 자유 |
+| `K-Drone/Utils/` | 로그(`KLogger.h`), CLI 해석기(`KCmd.h`) 등 공용 도구 | 자유 |
 | `sdkconfig.defaults`, `sdkconfig.release` | 공통 설정, 릴리스에서 덮어쓰는 설정 | 필요할 때만 |
 | `managed_components/`, `build*/`, `sdkconfig` | 자동 생성 (Git 제외) | 수정하지 않는다 |
 
@@ -22,7 +23,7 @@
 - 설정을 바꿀 때는 `sdkconfig`가 아니라 `sdkconfig.defaults`를 고친다. 핀 번호는 `KCameraManager.cpp`, `KApp.cpp`, `KIrControl.cpp`를 확인한다.
 
 ### 계층 규칙
-- 의존 방향은 App → Tasks → Managers → Drivers다. 아래 계층은 위 계층을 모르게 작성한다.
+- 의존 방향은 App → Tasks·Command → Managers → Drivers다. 아래 계층은 위 계층을 모르게 작성한다.
 - Task끼리 직접 참조하지 않는다. 데이터와 신호는 `KApp`이 만든 큐·이벤트 그룹으로 주고받는다.
 - 싱글턴은 Manager에만 쓴다. `KSingleton<T>`를 public 상속하고 private 영역에 `K_DECLARE_SINGLETON(클래스명);`을 선언한 뒤 `Init()`, `Deinit()`, 소멸자를 구현한다.
 
@@ -41,7 +42,7 @@
 - 인덱스처럼 바로 의미가 보이는 숫자는 상수화하지 않는다. 의미가 드러나지 않는 숫자는 알아보기 쉬운 이름의 상수로 만든다.
 
 ### ESP-IDF 예외
-- `K_DECLARE_SINGLETON`은 `friend`와 생성자 선언을 함수로 대신할 수 없어 허용한 매크로다. `KLOG_*`도 파일 이름을 태그로 붙이려고 허용한다. 다른 매크로 함수는 만들지 않는다.
+- `K_DECLARE_SINGLETON`은 `friend`와 생성자 선언을 함수로 대신할 수 없어 허용한 매크로다. `KLOG_*`도 파일 이름을 태그로 붙이려고 허용한다. `K_COMMAND`는 명령 함수 정의와 등록을 한 번에 하려고 허용한다. 다른 매크로 함수는 만들지 않는다.
 - 로그는 `KLOG_ERROR`, `KLOG_WARN`, `KLOG_INFO`, `KLOG_DEBUG`를 쓴다. `ESP_LOGx`를 직접 부르지 않는다. `KLOG_DEBUG`는 Debug 빌드에서만 출력된다. `std::format`과 `iostream`은 펌웨어 크기를 크게 늘리므로 쓰지 않는다.
 - 오류는 예외 대신 `esp_err_t`로 반환하고, 호출한 쪽에서 반드시 확인한다.
 - ESP-IDF와 FreeRTOS에 넘기는 콜백은 `static` 멤버 함수나 캡처 없는 람다로 만들고, 객체는 `void*` 인자로 전달한다.
@@ -111,7 +112,7 @@ class KBatteryManager final : public KSingleton<KBatteryManager>
 - 줄 수보다 가독성과 정확성을 우선한다. 난해한 한 줄 표현, 템플릿·매크로 남용, 의미 없는 축약을 피한다.
 - 변경 전에 호출부와 영향을 받는 코드를 검색한다. 공통 원인을 한 곳에서 고치고 필요한 연결부까지 완료한다.
 - 입력 검증, 오류 처리, 타임아웃, 페일세이프, 스레드 안전성은 간결화를 이유로 제거하지 않는다.
-- 주석은 코드로 드러나지 않는 이유를 짧게 설명한다. 알려진 임시 제약은 `shortcut: <제약>, <개선이 필요한 조건>`으로 기록한다.
+- 주석은 코드로 드러나지 않는 이유를 짧게 설명한다. 알려진 임시 제약은 `TODO: <제약>, <개선이 필요한 조건>`으로 기록한다.
 - 검색은 `rg`(없으면 `grep -rn`)로 범위를 좁히고, 이미 확인한 내용을 불필요하게 다시 읽지 않는다. 문서·로그·답변은 필요한 정보 위주로 유지한다.
 
 ## 빌드와 검증

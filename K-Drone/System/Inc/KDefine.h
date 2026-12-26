@@ -1,6 +1,8 @@
 #pragma once
 
 #include "sdkconfig.h"
+#include <cstddef>
+#include <cstdint>
 
 namespace KDrone
 {
@@ -14,4 +16,8 @@ constexpr bool K_DEBUG = true;
 #else
 constexpr bool K_DEBUG = false;
 #endif
+
+/* CLI */
+constexpr std::size_t K_CMD_LINE_SIZE = 64;          // 명령 한 줄의 최대 글자 수
+constexpr std::uint32_t K_CMD_POLL_INTERVAL_MS = 20; // 터미널 입력 확인 주기
 } // namespace KDrone

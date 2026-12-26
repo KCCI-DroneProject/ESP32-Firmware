@@ -4,15 +4,20 @@ cmake_minimum_required(VERSION 3.16)
 # 의존성 탐색 단계와 실제 컴포넌트 빌드 단계 모두 COMPONENT_DIR을 제공합니다.
 if(DEFINED COMPONENT_DIR)
     idf_component_register(
+        # K_COMMAND로 등록하는 파일은 직접 참조하는 곳이 없어, 이 옵션이 없으면 링크에서 빠집니다.
+        WHOLE_ARCHIVE
         SRCS
             "K-Drone/KMain.cpp"
             "K-Drone/App/Src/KApp.cpp"
+            "K-Drone/Command/Src/KNetCmd.cpp"
+            "K-Drone/Command/Src/KSysCmd.cpp"
             "K-Drone/Drivers/Src/KLightSensor.cpp"
             "K-Drone/Drivers/Src/KIrControl.cpp"
             "K-Drone/Managers/Src/KCameraManager.cpp"
             "K-Drone/Tasks/Src/KTask.cpp"
             "K-Drone/Tasks/Src/KCameraTask.cpp"
             "K-Drone/Tasks/Src/KNetworkTask.cpp"
+            "K-Drone/Utils/Src/KCmd.cpp"
             "K-Drone/Managers/Src/KNetworkManager.cpp"
         INCLUDE_DIRS
             "K-Drone/App/Inc"

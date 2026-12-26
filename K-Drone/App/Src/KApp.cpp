@@ -1,8 +1,11 @@
 #include "KApp.h"
 #include "KCameraManager.h"
+#include "KCmd.h"
+#include "KDefine.h"
 #include "KNetworkManager.h"
 #include "driver/gpio.h"
 #include "freertos/task.h"
+#include <unistd.h>
 
 namespace KDrone
 {
@@ -62,8 +65,19 @@ esp_err_t KApp::Run()
     if (result != ESP_OK)
         return result;
 
+    KCmd cmd;
+
     while (!networkTask.CheckStopRequested() && networkTask.CheckIsStarted() && cameraTask.CheckIsStarted())
-        vTaskDelay(pdMS_TO_TICKS(100));
+    {
+        // CLI는 Debug 빌드에서만 켠다. USB 콘솔의 read()는 입력이 없으면 기다리지 않고 바로 돌아온다.
+        if constexpr (K_DEBUG)
+        {
+            char c = 0;
+            while (read(STDIN_FILENO, &c, 1) == 1)
+                cmd.ProcessChar(c);
+        }
+        vTaskDelay(pdMS_TO_TICKS(K_CMD_POLL_INTERVAL_MS));
+    }
     return ESP_OK;
 }
 
