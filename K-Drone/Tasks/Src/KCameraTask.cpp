@@ -62,19 +62,6 @@ void KCameraTask::TaskEntry(void *arg)
     }
     vTaskDelete(nullptr);
 }
-esp_err_t KCameraTask::InitCamera()
-{
-    if (isStarted.load())
-        return ESP_ERR_INVALID_STATE;
-    return KCameraManager::GetInstance().Init();
-}
-
-esp_err_t KCameraTask::DeinitCamera()
-{
-    if (isStarted.load())
-        return ESP_ERR_INVALID_STATE;
-    return KCameraManager::GetInstance().Deinit();
-}
 
 void KCameraTask::Run()
 {

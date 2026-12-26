@@ -1,4 +1,6 @@
 #include "KApp.h"
+#include "KCameraManager.h"
+#include "KNetworkManager.h"
 #include "driver/gpio.h"
 #include "freertos/task.h"
 
@@ -33,14 +35,14 @@ esp_err_t KApp::Init()
         Deinit();
         return ESP_ERR_NO_MEM;
     }
-    result = networkTask.InitNetwork();
+    result = KNetworkManager::GetInstance().Init();
     if (result != ESP_OK)
     {
         Deinit();
         return result;
     }
     networkInitialized = true;
-    result = cameraTask.InitCamera();
+    result = KCameraManager::GetInstance().Init();
     if (result != ESP_OK)
     {
         Deinit();
@@ -78,13 +80,13 @@ esp_err_t KApp::Deinit()
     esp_err_t result = ESP_OK;
     if (cameraInitialized)
     {
-        result = cameraTask.DeinitCamera();
+        result = KCameraManager::GetInstance().Deinit();
         if (result == ESP_OK)
             cameraInitialized = false;
     }
     if (networkInitialized)
     {
-        const auto networkResult = networkTask.DeinitNetwork();
+        const auto networkResult = KNetworkManager::GetInstance().Deinit();
         if (networkResult == ESP_OK)
             networkInitialized = false;
         if (result == ESP_OK)

@@ -16,8 +16,6 @@ class KCameraTask final
     KCameraTask &operator=(const KCameraTask &) = delete;
     KCameraTask &operator=(KCameraTask &&) = delete;
 
-    esp_err_t InitCamera();
-    esp_err_t DeinitCamera();
     esp_err_t Start(const FrameQueues &queues);
     void RequestStop() noexcept;
     bool CheckIsRunning() const noexcept { return isRunning.load(); }

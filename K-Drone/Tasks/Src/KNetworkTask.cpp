@@ -11,14 +11,14 @@ namespace
 {
 constexpr const char *kUDPServerIp = "10.10.16.172";
 constexpr std::uint16_t kUDPServerPort = 9900;
+// 진행 중인 연결 시도와 겹치지 않도록 여유를 둔 간격입니다.
+constexpr TickType_t WIFI_RETRY_INTERVAL = pdMS_TO_TICKS(5000);
 } // namespace
 
 namespace KDrone
 {
 esp_err_t KNetworkTask::Start(const FrameQueues &queues)
 {
-    if (!KNetworkManager::GetInstance().IsUDPReady())
-        return ESP_ERR_INVALID_STATE;
     if (queues.readyFrames == nullptr || queues.returnedFrames == nullptr || queues.captureEvents == nullptr)
     {
         return ESP_ERR_INVALID_ARG;
@@ -164,42 +164,6 @@ esp_err_t KNetworkTask::SendFrame(KNetworkManager &manager, const Frame &frame) 
     return ESP_OK;
 }
 
-esp_err_t KNetworkTask::InitNetwork()
-{
-    if (isStarted.load())
-        return ESP_ERR_INVALID_STATE;
-    auto &manager = KNetworkManager::GetInstance();
-    // Init 내부에서 기존 SSID/password로 SetWIFIConfig를 호출합니다.
-    esp_err_t result = manager.Init();
-    if (result == ESP_OK)
-        result = manager.WIFIConnect();
-    const TickType_t startedAt = xTaskGetTickCount();
-    while (result == ESP_OK && !manager.IsIPReady())
-    {
-        if (xTaskGetTickCount() - startedAt >= pdMS_TO_TICKS(15000))
-        {
-            result = ESP_ERR_TIMEOUT;
-            break;
-        }
-        vTaskDelay(pdMS_TO_TICKS(100));
-    }
-    if (result == ESP_OK)
-        result = manager.UDPInit(kUDPServerIp, kUDPServerPort);
-    if (result != ESP_OK)
-        DeinitNetwork();
-    return result;
-}
-
-esp_err_t KNetworkTask::DeinitNetwork()
-{
-    if (isStarted.load())
-        return ESP_ERR_INVALID_STATE;
-    auto &manager = KNetworkManager::GetInstance();
-    const auto udpResult = manager.UDPDeinit();
-    const auto wifiResult = manager.Deinit();
-    return udpResult != ESP_OK ? udpResult : wifiResult;
-}
-
 void KNetworkTask::NetworkTaskFun(void *arg)
 {
     KNetworkTask &task = *static_cast<KNetworkTask *>(arg);
@@ -212,6 +176,7 @@ void KNetworkTask::Run()
 {
     auto &manager = KNetworkManager::GetInstance();
     TickType_t lastUDPAttempt = xTaskGetTickCount();
+    TickType_t lastWIFIAttempt = lastUDPAttempt - WIFI_RETRY_INTERVAL; // 첫 연결은 바로 시도합니다.
     KLOG_INFO("network task started on core=%d", static_cast<int>(xPortGetCoreID()));
     // 카메라가 모든 프레임을 회수한 뒤에 종료를 요청해야 합니다. (순서는 KApp::Deinit이 보장)
     while (!isStopRequested.load())
@@ -237,6 +202,13 @@ void KNetworkTask::Run()
             // Blocked 상태로 대기합니다. ESP32 전체의 Light-sleep 진입을 의미하지 않습니다.
             xEventGroupClearBits(frameQueues.captureEvents, NETWORK_READY_BIT);
             const auto now = xTaskGetTickCount();
+            if (!manager.IsWIFIConnected() && now - lastWIFIAttempt >= WIFI_RETRY_INTERVAL)
+            {
+                lastWIFIAttempt = now;
+                const esp_err_t result = manager.WIFIConnect();
+                if (result != ESP_OK)
+                    KLOG_WARN("wifi connect request failed: %s", esp_err_to_name(result));
+            }
             if (now - lastUDPAttempt >= pdMS_TO_TICKS(1000))
             {
                 lastUDPAttempt = now;
