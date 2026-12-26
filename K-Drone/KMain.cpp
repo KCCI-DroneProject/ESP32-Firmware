@@ -5,7 +5,7 @@
 
 extern "C" void app_main(void)
 {
-    KLOG_INFO("K-Drone ESP32 v%s (%s)", KDrone::K_ESP_VERSION, KDrone::K_DEBUG ? "debug" : "release");
+    KLOG_INFO("%s\n  ESP32 Firmware v%s", KDrone::K_BANNER, KDrone::K_ESP_VERSION);
 
     // 송신 버퍼까지 들고 있어 메인 태스크 스택에 두기에는 크다.
     static KDrone::KApp app;

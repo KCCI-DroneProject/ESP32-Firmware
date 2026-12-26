@@ -22,7 +22,7 @@ K-Drone/
 ├── Command/      # KSysCmd, KNetCmd: 터미널 CLI 명령
 ├── Managers/     # KCameraManager, KNetworkManager (싱글턴)
 ├── Drivers/      # KLightSensor(조도 센서), KIrControl(IR 필터·LED)
-├── System/       # KDefine: 펌웨어 버전, 디버그 여부
+├── System/       # KDefine: 펌웨어 버전, 배너, 디버그 여부
 └── Utils/        # KLogger: 로그 매크로, KCmd: CLI 해석기
 ```
 
@@ -74,6 +74,7 @@ debug 빌드에서는 `idf.py monitor` 화면에 바로 명령을 입력할 수 
 
 | 명령 | 내용 |
 | --- | --- |
+| `sys version` | 펌웨어 버전 배너 (부팅할 때도 출력) |
 | `sys tick` | 부팅 후 지난 시간(ms) |
 | `sys log [0-4]` | 로그 레벨 확인·변경 (0 없음, 1 오류, 2 경고, 3 정보, 4 디버그) |
 | `sys reboot` | 재시작 |

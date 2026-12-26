@@ -8,6 +8,12 @@
 
 namespace KDrone
 {
+K_COMMAND(sys, version, "", "print firmware version")
+{
+    KCmd::Printf("%s\n  ESP32 Firmware v%s\n", K_BANNER, K_ESP_VERSION);
+    return true;
+}
+
 K_COMMAND(sys, tick, "", "print uptime in ms")
 {
     KCmd::Printf("tick=%lu ms\n", static_cast<unsigned long>(esp_timer_get_time() / 1000));
