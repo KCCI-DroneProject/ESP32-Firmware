@@ -4,9 +4,6 @@
 #include <atomic>
 namespace KDrone
 {
-constexpr const uint32_t kStackBytes = 4096;
-constexpr UBaseType_t kPriority = 5;
-
 class KCameraTask final : public KTask
 {
   public:
@@ -14,7 +11,9 @@ class KCameraTask final : public KTask
     void RequestStop() override;
 
   private:
-    static constexpr BaseType_t kCoreId = 1;
+    static constexpr std::uint32_t K_STACK_BYTES = 4096;
+    static constexpr UBaseType_t K_PRIORITY = 5;
+    static constexpr BaseType_t K_CORE_ID = 1;
     void Run() override;
     // 성공하면 Queue로 소유권을 전달하고 로컬 Frame을 비웁니다.
     bool ProcessFrame(Frame &frame);

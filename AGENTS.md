@@ -35,11 +35,10 @@
 | 함수·멤버 함수 | PascalCase | `GetXPos()`, `Init()` |
 | 이벤트 함수 | 함수 규칙 + `On` 접두사 | `OnLowBattery()`, `OnSignalLost()` |
 | 클래스·구조체 | `K` + PascalCase | `KPoint`, `KCameraManager` |
-| 상수 | 대문자 + SNAKE_CASE | `MAX_RETRY_COUNT`, `PI` |
+| 상수 | `K_` + 대문자 SNAKE_CASE | `K_MAX_RETRY_COUNT`, `K_PI` |
 | 모듈 파일 | 클래스명과 일치하는 `.h` / `.cpp` 짝 | `KMotor.h`, `KMotor.cpp` |
 
 - 인덱스처럼 바로 의미가 보이는 숫자는 상수화하지 않는다. 의미가 드러나지 않는 숫자는 알아보기 쉬운 이름의 상수로 만든다.
-- 기존 코드에는 `k` 접두사 상수(`kStackBytes`)가 남아 있다. 새 코드는 위 규칙을 따르고, 기존 이름은 요청이 있을 때만 바꾼다.
 
 ### ESP-IDF 예외
 - `K_DECLARE_SINGLETON`은 `friend`와 생성자 선언을 함수로 대신할 수 없어 허용한 매크로다. `KLOG_*`도 파일 이름을 태그로 붙이려고 허용한다. 다른 매크로 함수는 만들지 않는다.

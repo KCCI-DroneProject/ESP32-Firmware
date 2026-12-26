@@ -27,11 +27,11 @@ esp_err_t KLightSensor::Initialize()
     esp_err_t result;
     i2c_master_bus_handle_t bus = nullptr;
 #if CONFIG_SCCB_HARDWARE_I2C_PORT1
-    constexpr int cameraBusPort = 1;
+    constexpr int K_CAMERA_BUS_PORT = 1;
 #else
-    constexpr int cameraBusPort = 0;
+    constexpr int K_CAMERA_BUS_PORT = 0;
 #endif
-    result = i2c_master_get_bus_handle(cameraBusPort, &bus);
+    result = i2c_master_get_bus_handle(K_CAMERA_BUS_PORT, &bus);
     if (result != ESP_OK)
         return result;
     i2c_device_config_t device{};

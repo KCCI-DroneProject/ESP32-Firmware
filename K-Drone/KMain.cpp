@@ -5,7 +5,6 @@
 
 extern "C" void app_main(void)
 {
-    // KLOG_DEBUG가 실제로 출력되려면 실행 중 로그 레벨도 올려야 한다.
     if constexpr (KDrone::K_DEBUG)
         esp_log_level_set("*", ESP_LOG_DEBUG);
     KLOG_INFO("K-Drone ESP32 v%s (%s)", KDrone::K_ESP_VERSION, KDrone::K_DEBUG ? "debug" : "release");

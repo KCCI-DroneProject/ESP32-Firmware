@@ -19,9 +19,9 @@ esp_err_t KCameraTask::Start(const FrameQueues &queues)
     {
         return ESP_ERR_INVALID_STATE;
     }
-    xEventGroupClearBits(queues.captureEvents, CAPTURE_STOP_BIT);
+    xEventGroupClearBits(queues.captureEvents, K_CAPTURE_STOP_BIT);
     frameQueues = queues;
-    return StartTask("camera task", kStackBytes, kPriority, kCoreId);
+    return StartTask("camera task", K_STACK_BYTES, K_PRIORITY, K_CORE_ID);
 }
 
 void KCameraTask::RequestStop()
@@ -29,7 +29,7 @@ void KCameraTask::RequestStop()
     KTask::RequestStop();
     // 시작하지 않았거나 이미 끝났으면 핸들이 해제됐을 수 있다.
     if (CheckIsStarted())
-        xEventGroupSetBits(frameQueues.captureEvents, CAPTURE_STOP_BIT);
+        xEventGroupSetBits(frameQueues.captureEvents, K_CAPTURE_STOP_BIT);
 }
 
 void KCameraTask::Run()
@@ -63,7 +63,7 @@ void KCameraTask::Run()
     };
 
     KLOG_INFO("camera task started on core=%d with %zu frame buffers",
-              static_cast<int>(xPortGetCoreID()), kCameraFrameBufferCount);
+              static_cast<int>(xPortGetCoreID()), K_CAMERA_FRAME_BUFFER_COUNT);
     while (!CheckStopRequested())
     {
         Frame frame{};
@@ -92,7 +92,7 @@ void KCameraTask::Run()
         {
             break;
         }
-        if (!(xEventGroupGetBits(frameQueues.captureEvents) & NETWORK_READY_BIT))
+        if (!(xEventGroupGetBits(frameQueues.captureEvents) & K_NETWORK_READY_BIT))
         {
             // 송신 중인 버퍼를 모두 회수한 뒤 재연결 또는 종료 알림까지 Blocked 상태로 대기합니다.
             if (manager.HasAcquiredFrame())
@@ -101,8 +101,8 @@ void KCameraTask::Run()
                     releaseReturnedFrame(returnedFrame);
             }
             else
-                xEventGroupWaitBits(frameQueues.captureEvents, NETWORK_READY_BIT | CAPTURE_STOP_BIT, pdFALSE, pdFALSE,
-                                    portMAX_DELAY);
+                xEventGroupWaitBits(frameQueues.captureEvents, K_NETWORK_READY_BIT | K_CAPTURE_STOP_BIT, pdFALSE,
+                                    pdFALSE, portMAX_DELAY);
             continue;
         }
         if (!manager.CanAcquireFrame())

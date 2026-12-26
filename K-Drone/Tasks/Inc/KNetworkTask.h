@@ -17,17 +17,17 @@ namespace KDrone
 // 구조체의 메모리나 sizeof 값을 그대로 UDP 전송에 사용하지 않습니다.
 struct KCommonHeader
 {
-    static constexpr std::uint16_t kSerializedSize = 8;
+    static constexpr std::uint16_t K_SERIALIZED_SIZE = 8;
 
-    std::uint16_t magic = KNetworkManager::kPacketMagic; // 0: ASCII "KC"
+    std::uint16_t magic = KNetworkManager::K_PACKET_MAGIC; // 0: ASCII "KC"
     std::uint16_t messageId = 0;                         // 2: 메시지 종류 (값은 추후 정의, 0은 임시값)
     std::uint32_t payloadSize = 0;                       // 4: 공통 Header 이후의 바이트 수
 };
 
 struct FrameHeader
 {
-    static constexpr std::uint16_t kSerializedSize = 6;
-    static constexpr std::uint8_t kMaxChunkCount = 255;
+    static constexpr std::uint16_t K_SERIALIZED_SIZE = 6;
+    static constexpr std::uint8_t K_MAX_CHUNK_COUNT = 255;
 
     std::uint16_t frameId = 0;   // 프레임 Header 기준 0: 프레임 번호의 하위 16비트
     std::uint8_t chunkIndex = 0; // 기준 2: 0부터 chunkCount - 1
@@ -39,9 +39,9 @@ struct FrameHeader
 // data는 원본 프레임을 빌려 쓰므로 프레임 반환 이후에는 사용할 수 없습니다.
 struct FramePacket
 {
-    static constexpr std::uint16_t kMaxDatagramBytes = 1200;
-    static constexpr std::uint16_t kMaxChunkBytes =
-        kMaxDatagramBytes - KCommonHeader::kSerializedSize - FrameHeader::kSerializedSize;
+    static constexpr std::uint16_t K_MAX_DATAGRAM_BYTES = 1200;
+    static constexpr std::uint16_t K_MAX_CHUNK_BYTES =
+        K_MAX_DATAGRAM_BYTES - KCommonHeader::K_SERIALIZED_SIZE - FrameHeader::K_SERIALIZED_SIZE;
 
     KCommonHeader commonHeader{};
     FrameHeader header{};
@@ -57,12 +57,12 @@ class KNetworkTask final : public KTask
   private:
     void Run() override;
 
-    static constexpr std::uint32_t kStackBytes = 4096;
-    static constexpr UBaseType_t kPriority = 5;
-    static constexpr BaseType_t kCoreId = 0;
+    static constexpr std::uint32_t K_STACK_BYTES = 4096;
+    static constexpr UBaseType_t K_PRIORITY = 5;
+    static constexpr BaseType_t K_CORE_ID = 0;
     FrameQueues frameQueues{};
     // 하나의 Network Task가 재사용하는 송신 버퍼로, Task 스택에 큰 배열을 만들지 않습니다.
-    std::array<std::uint8_t, FramePacket::kMaxDatagramBytes> txBuffer{};
+    std::array<std::uint8_t, FramePacket::K_MAX_DATAGRAM_BYTES> txBuffer{};
     // messageId는 메시지 규격 확정 전까지 0입니다. 기본 호출은 첫 조각을 구성합니다.
     static esp_err_t ConstructPacket(const struct Frame &frame, struct FramePacket &outPacket,
                                      std::uint8_t chunkIndex = 0);

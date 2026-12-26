@@ -8,14 +8,14 @@ namespace KDrone
 {
 esp_err_t KApp::InitializeTokayPower()
 {
-    constexpr gpio_num_t powerEnablePin = GPIO_NUM_14;
+    constexpr gpio_num_t K_POWER_ENABLE_PIN = GPIO_NUM_14;
     gpio_config_t config{};
-    config.pin_bit_mask = 1ULL << powerEnablePin;
+    config.pin_bit_mask = 1ULL << K_POWER_ENABLE_PIN;
     config.mode = GPIO_MODE_OUTPUT;
     config.pull_up_en = GPIO_PULLUP_DISABLE;
     config.pull_down_en = GPIO_PULLDOWN_DISABLE;
     config.intr_type = GPIO_INTR_DISABLE;
-    const auto result = gpio_set_level(powerEnablePin, 1);
+    const auto result = gpio_set_level(K_POWER_ENABLE_PIN, 1);
     return result == ESP_OK ? gpio_config(&config) : result;
 }
 
@@ -27,8 +27,8 @@ esp_err_t KApp::Init()
     if (result != ESP_OK)
         return result;
 
-    frameQueues.readyFrames = xQueueCreate(kFrameQueueLength, sizeof(Frame));
-    frameQueues.returnedFrames = xQueueCreate(kReturnedFrameQueueLength, sizeof(Frame));
+    frameQueues.readyFrames = xQueueCreate(K_FRAME_QUEUE_LENGTH, sizeof(Frame));
+    frameQueues.returnedFrames = xQueueCreate(K_RETURNED_FRAME_QUEUE_LENGTH, sizeof(Frame));
     frameQueues.captureEvents = xEventGroupCreate();
     if (!frameQueues.readyFrames || !frameQueues.returnedFrames || !frameQueues.captureEvents)
     {

@@ -41,7 +41,7 @@ camera_config_t CreateCameraConfig()
     // VGA JPEG 프레임당 PSRAM 버퍼 크기는 128 KiB입니다.
     config.jpeg_buffer_size = 256 * 1024;
 
-    config.fb_count = kCameraFrameBufferCount;
+    config.fb_count = K_CAMERA_FRAME_BUFFER_COUNT;
     config.fb_location = CAMERA_FB_IN_PSRAM;
     config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
 
@@ -202,7 +202,7 @@ esp_err_t KCameraManager::ValidateConfig(const camera_config_t &config) const
         return ESP_ERR_INVALID_ARG;
     }
     if (config.jpeg_quality < 0 || config.jpeg_quality > 63 || config.fb_count == 0 ||
-        config.fb_count > kCameraFrameBufferCount || config.xclk_freq_hz <= 0)
+        config.fb_count > K_CAMERA_FRAME_BUFFER_COUNT || config.xclk_freq_hz <= 0)
     {
         return ESP_ERR_INVALID_ARG;
     }

@@ -32,7 +32,7 @@ struct Frame
 
 namespace KDrone
 {
-constexpr std::size_t kCameraFrameBufferCount = 2;
+constexpr std::size_t K_CAMERA_FRAME_BUFFER_COUNT = 2;
 
 class KCameraManager final : public KSingleton<KCameraManager>
 {
@@ -67,7 +67,7 @@ class KCameraManager final : public KSingleton<KCameraManager>
         camera_fb_t *buffer = nullptr;
         std::uint32_t frameId = 0;
     };
-    std::array<AcquiredFrame, kCameraFrameBufferCount> acquiredFrames{};
+    std::array<AcquiredFrame, K_CAMERA_FRAME_BUFFER_COUNT> acquiredFrames{};
     std::uint32_t nextFrameId = 0;
 };
 

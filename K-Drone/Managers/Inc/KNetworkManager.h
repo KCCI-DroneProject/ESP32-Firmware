@@ -18,7 +18,7 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
   public:
     // 공통 Header 식별자: 네트워크 바이트 순서로 기록하면 ASCII "KC"입니다.
     // 정수의 메모리를 그대로 복사하지 않고, 직렬화할 때 Big-endian으로 기록합니다.
-    static constexpr std::uint16_t kPacketMagic = 0x4B43U;
+    static constexpr std::uint16_t K_PACKET_MAGIC = 0x4B43U;
 
     esp_err_t Init() override;
     esp_err_t Deinit() override;

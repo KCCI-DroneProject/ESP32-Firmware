@@ -10,8 +10,8 @@
 
 namespace
 {
-const char *WIFI_SSID = "kcci603";
-const char *WIFI_PASSWORD = "@kcci603!";
+const char *K_WIFI_SSID = "kcci603";
+const char *K_WIFI_PASSWORD = "@kcci603!";
 } // namespace
 
 namespace KDrone
@@ -282,7 +282,7 @@ esp_err_t KNetworkManager::Init()
     {
         return failInitialization(result);
     }
-    result = SetWIFIConfig(WIFI_SSID, WIFI_PASSWORD);
+    result = SetWIFIConfig(K_WIFI_SSID, K_WIFI_PASSWORD);
     if (result != ESP_OK)
     {
         return failInitialization(result);
