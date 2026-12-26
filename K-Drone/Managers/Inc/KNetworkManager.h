@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "KSingleton.h"
 #include "esp_err.h"
 #include "esp_event.h"
 #include "esp_netif.h"
@@ -12,19 +13,12 @@
 
 namespace KDrone
 {
-class KNetworkManager final
+class KNetworkManager final : public KSingleton<KNetworkManager>
 {
   public:
     // 공통 Header 식별자: 네트워크 바이트 순서로 기록하면 ASCII "KC"입니다.
     // 정수의 메모리를 그대로 복사하지 않고, 직렬화할 때 Big-endian으로 기록합니다.
     static constexpr std::uint16_t kPacketMagic = 0x4B43U;
-
-    static KNetworkManager &getInstance() noexcept;
-
-    KNetworkManager(const KNetworkManager &) = delete;
-    KNetworkManager(KNetworkManager &&) = delete;
-    KNetworkManager &operator=(const KNetworkManager &) = delete;
-    KNetworkManager &operator=(KNetworkManager &&) = delete;
 
     esp_err_t WIFIInit(esp_event_handler_t eventHandler) noexcept;
     esp_err_t WIFIConnect() noexcept;
@@ -43,8 +37,7 @@ class KNetworkManager final
     void handleWIFIEvent(esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept;
 
   private:
-    KNetworkManager() = default;
-    ~KNetworkManager() noexcept;
+    K_DECLARE_SINGLETON(KNetworkManager);
 
     esp_err_t setInitWIFIConfig() noexcept;
     esp_err_t setWIFIConfig(const char ssid[], const char password[]) noexcept;

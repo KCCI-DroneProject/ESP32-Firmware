@@ -17,12 +17,6 @@ const char *WIFI_PASSWORD = "@kcci603!";
 
 namespace KDrone
 {
-KNetworkManager &KNetworkManager::getInstance() noexcept
-{
-    static KNetworkManager manager;
-    return manager;
-}
-
 KNetworkManager::~KNetworkManager()
 {
     const esp_err_t result = this->WIFIDeinit();

@@ -7,6 +7,7 @@
 #include "esp_camera.h"
 #include "KLightSensor.h"
 #include "KIrControl.h"
+#include "KSingleton.h"
 
 #include "esp_err.h"
 /* KCameraTask 하나에서 순차적으로 호출합니다. 드라이버를 외부에서 해제하지 않습니다. */
@@ -34,15 +35,9 @@ namespace KDrone
 constexpr const char *TAG = "KCameraManager";
 constexpr std::size_t kCameraFrameBufferCount = 2;
 
-class KCameraManager final
+class KCameraManager final : public KSingleton<KCameraManager>
 {
   public:
-    KCameraManager() = default;
-    ~KCameraManager() noexcept;
-    KCameraManager(const KCameraManager &) = delete;
-    KCameraManager &operator=(const KCameraManager &) = delete;
-    KCameraManager(KCameraManager &&) = delete;
-    KCameraManager &operator=(KCameraManager &&) = delete;
     esp_err_t initialize(const camera_config_t &config);
     esp_err_t deinitialize();
     esp_err_t acquireFrame(Frame &outFrame);
@@ -53,13 +48,10 @@ class KCameraManager final
     bool checkIsInitialized() const noexcept;
     bool hasAcquiredFrame() const noexcept;
     bool canAcquireFrame() const noexcept;
-    static KCameraManager &getInstance() noexcept
-    {
-        static KCameraManager manager;
-        return manager;
-    }
 
   private:
+    K_DECLARE_SINGLETON(KCameraManager);
+
     esp_err_t validateConfig(const camera_config_t &config) const;
     esp_err_t validateFrame(const camera_fb_t &frame) const;
     FrameMetadata createMetadata(const camera_fb_t &frame, std::uint32_t frameId, std::int64_t acquiredAtUs) const;
