@@ -8,7 +8,6 @@
 #include <cstdint>
 
 #include "esp_err.h"
-#include "freertos/FreeRTOS.h"
 
 namespace KDrone
 {
