@@ -1,119 +1,94 @@
-# ESP32
+# ESP32-Firmware
 
-DFR0602 ESP32-CAM 펌웨어 프로젝트입니다.
-ESP-IDF v5.5.6 / 타깃 `esp32` / 애플리케이션 C++17을 사용합니다.
-현재는 C++ 개발 환경과 클래스 작성 위치를 구성한 단계이며, 카메라 및 태스크 기능은 아직 구현하지 않았습니다.
+드론 카메라 영상을 Wi-Fi(UDP)로 보내는 ESP32-S3 펌웨어입니다.
+카메라에서 JPEG 프레임(480×320)을 받아 조각으로 나눠 수신 PC로 보내고, 주변 밝기에 따라 IR 필터와 IR LED를 전환합니다.
 
-## 폴더 구조
+| 항목 | 값 |
+| --- | --- |
+| 보드 | Tokay-Lite (ESP32-S3, Flash 16MB, PSRAM 8MB) |
+| 카메라 | OV3660 |
+| SDK | ESP-IDF v5.5.6 |
+| 언어 | C++20 (예외, RTTI 사용 안 함) |
+
+코드 규칙은 [AGENTS.md](AGENTS.md)를 따릅니다.
+
+## 구조
 
 ```text
-ESP32/
-├── CMakeLists.txt
-├── README.md
-├── .vscode/
-│   ├── settings.json       # ESP-IDF SDK 선택 및 IntelliSense 빌드 정보
-│   └── extensions.json     # ESP-IDF / C·C++ 확장 권장
-└── main/
-    ├── CMakeLists.txt
-    ├── include/              # 헤더 파일: 외부 인터페이스 및 타입 선언
-    │   └── KCameraManager.h
-    └── src/                  # 구현 파일
-        ├── KMain.cpp         # C linkage를 사용하는 ESP-IDF 진입점
-        └── KCameraManager.cpp
+K-Drone/
+├── KMain.cpp     # ESP-IDF 진입점(app_main). KApp만 실행
+├── App/          # KApp: 큐와 Task 생성, 시작·종료 순서
+├── Tasks/        # KTask(공통 부모), KCameraTask, KNetworkTask
+├── Managers/     # KCameraManager, KNetworkManager (싱글턴)
+├── Drivers/      # KLightSensor(조도 센서), KIrControl(IR 필터·LED)
+├── System/       # KDefine: 펌웨어 버전, 디버그 여부
+└── Utils/        # KLogger: 로그 매크로
 ```
 
-위 구조는 현재 빌드 대상을 표시합니다. 이전 C 기반 `camera_task.c`,
-`frame_processor.c` 및 관련 헤더는 보존하되 현재 빌드 목록에서 제외합니다.
+의존 방향은 App → Tasks → Managers → Drivers입니다. 모듈마다 헤더는 `Inc/`, 소스는 `Src/`에 있습니다.
 
-`KMain.cpp`는 ESP-IDF가 호출하는 진입점이므로 별도 헤더를 두지 않습니다.
-진입점은 `extern "C" void app_main(void)`로 정의합니다.
-클래스는 같은 이름의 `.h`와 `.cpp`를 각각 `include/`, `src/`에 배치합니다.
-헤더에 함수 구현을 작성하지 않고, 공개할 선언만 작성합니다.
+### 실행 흐름
 
-`main/CMakeLists.txt`의 `SRCS`에 구현 파일을 등록하고, `INCLUDE_DIRS`에는
-`include`를 지정합니다. 소스에서 헤더는 `#include "KCameraManager.h"`와 같이
-파일 이름으로 포함할 수 있습니다. `.cpp` 파일을 추가하면 `SRCS`에도 등록합니다.
+1. `KApp::Init()`: 카메라 전원, 큐, Wi-Fi 드라이버, 카메라를 준비합니다. 실패하면 1초 뒤 재시작합니다.
+2. `KApp::Run()`: Network Task(코어 0)와 Camera Task(코어 1)를 시작하고, 둘 중 하나가 끝날 때까지 기다립니다.
+3. `KApp::Deinit()`: Camera Task, Network Task 순서로 멈추고 자원을 정리합니다.
 
-## 예정된 클래스 역할
+두 Task는 서로를 직접 참조하지 않고 `KApp`이 만든 핸들로만 통신합니다.
 
-- `KCameraManager`: 카메라 모듈 초기화·해제, JPEG 프레임 획득·반환,
-  기본 검사 및 메타데이터 생성. FreeRTOS Task 생성은 담당하지 않습니다.
-- `KCameraTask`: `KCameraManager` 객체의 생명주기 관리, FreeRTOS Task 실행 및
-  Manager의 프레임 획득 함수 호출. 선언과 구현은 다음 단계에서 추가합니다.
+| 핸들 | 방향 | 내용 |
+| --- | --- | --- |
+| `readyFrames` | 카메라 → 네트워크 | 보낼 프레임 |
+| `returnedFrames` | 네트워크 → 카메라 | 다 쓴 프레임 버퍼 반환 |
+| `captureEvents` | 네트워크·KApp → 카메라 | 네트워크 준비, 촬영 종료 신호 |
 
-## VS Code 빌드
+Wi-Fi 연결은 Network Task가 맡습니다. 연결이 끊기면 5초 간격으로 다시 시도하고, 그동안 촬영은 멈춥니다.
 
-1. 프로젝트 루트 `ESP32` 폴더를 엽니다.
-2. `ESP-IDF: Select Current ESP-IDF Version`에서 v5.5.6을 선택합니다.
-3. 타깃은 `esp32`를 사용합니다. 이미 설정된 프로젝트에서 다시 설정할 필요는 없습니다.
-4. `ESP-IDF: Build your Project`를 실행합니다.
+## 빌드
 
-일반 터미널에서는 다음 명령을 사용합니다.
+ESP-IDF v5.5.6 환경(ESP-IDF PowerShell 등)에서 실행합니다.
 
 ```sh
-source ~/.espressif/tools/activate_idf_v5.5.6.sh
-cd /Users/wooseok_kim/projects/On_Device_AI/final_project/ESP32
-idf.py build
+# debug
+idf.py -B build-debug -D IDF_TARGET=esp32s3 -D SDKCONFIG=build-debug/sdkconfig -D SDKCONFIG_DEFAULTS=sdkconfig.defaults build
+
+# release: -O2, 경고 이상 로그만 출력, 패닉 시 재시작
+idf.py -B build-release -D IDF_TARGET=esp32s3 -D SDKCONFIG=build-release/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.release" build
 ```
 
-`main/CMakeLists.txt`에서 C++ 소스에 `-std=c++17`을 지정합니다.
-VS Code C/C++ 확장은 `build/compile_commands.json`의 실제 컴파일 옵션과
-헤더 경로를 사용합니다. 새 파일을 등록한 뒤에는 다시 빌드하거나
-`ESP-IDF: Run idf.py reconfigure Task`를 실행해 빌드 정보를 갱신합니다.
-예외 처리와 RTTI는 ESP-IDF의 기본 비활성 설정을 사용합니다.
+빌드한 뒤 보드에 올리고 로그를 봅니다. 포트는 환경에 맞게 바꿉니다. 모니터는 `Ctrl+]`로 끝냅니다.
 
-[ESP-IDF C++ 개발 안내](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32/api-guides/cplusplus.html)
-
-## 카메라 드라이버 의존성
-
-`esp_camera.h`는 ESP-IDF 기본 헤더가 아니라 `espressif/esp32-camera`
-컴포넌트에서 제공합니다. `main/idf_component.yml`에 의존성을 선언하며,
-Component Manager가 다운로드와 헤더 검색 경로 구성을 담당합니다.
-이미 빌드한 프로젝트에 매니페스트를 처음 추가했다면
-`idf.py reconfigure build`를 실행해 CMake 재구성과 빌드를 수행합니다.
-설치 이후에는 `idf.py build`를 사용합니다.
-
-```yaml
-dependencies:
-  espressif/esp32-camera: "^2.1.9"
+```sh
+idf.py -B build-debug -p COM9 flash monitor
 ```
 
-설치 후 헤더 위치는 `managed_components/espressif__esp32-camera/driver/include/esp_camera.h`입니다.
-VS Code에서만 헤더 오류가 남으면 빌드 완료 후 `C/C++: Reset IntelliSense Database`를
-실행하고, 필요하면 `Developer: Reload Window`를 실행합니다.
+- VS Code에서는 ESP-IDF 확장에서 v5.5.6을 선택한 뒤 빌드합니다. CMake Tools로는 빌드할 수 없습니다.
+- `.cpp` 파일이나 `Inc/` 폴더를 추가하면 `CMakeLists.txt`의 `SRCS`, `INCLUDE_DIRS`에 등록합니다.
+- `sdkconfig.defaults`를 바꿔도 이미 만들어진 `sdkconfig`에는 반영되지 않습니다. 해당 빌드 폴더의 `sdkconfig`를 지우고 다시 빌드합니다.
+- 카메라 드라이버(`espressif/esp32-camera`)는 `idf_component.yml`에 선언돼 있어 첫 빌드 때 자동으로 받습니다.
+- debug 빌드는 패닉이 나면 재시작하지 않고 GDB 연결을 기다리며 멈춥니다.
 
-[공식 카메라 드라이버 설치 안내](https://components.espressif.com/components/espressif/esp32-camera)
+## 설정 위치
 
-네트워크 송신 모듈은 송신 단계에서 같은 규칙으로 추가합니다.
-`build/`, `managed_components/`, `sdkconfig`는 로컬 생성 파일로 Git에서 제외하며,
-생성되는 `dependencies.lock`은 저장소에 포함합니다.
+| 항목 | 파일 |
+| --- | --- |
+| Wi-Fi 접속 정보 | `K-Drone/Managers/Src/KNetworkManager.cpp` |
+| 수신 PC 주소와 포트 | `K-Drone/Tasks/Src/KNetworkTask.cpp` |
+| 카메라 핀, 해상도, JPEG 품질 | `K-Drone/Managers/Src/KCameraManager.cpp` |
+| 펌웨어 버전 | `K-Drone/System/Inc/KDefine.h` |
 
-## ESP32-CAM MB에서 UART GDB Stub 디버깅
+## UDP 패킷 형식
 
-MB는 USB-UART 변환 보드이므로 이 구성에서는 OpenOCD를 실행하지 않습니다.
-`sdkconfig.defaults`에서 런타임 GDB Stub을 활성화하며, 현재 로컬 `sdkconfig`에도
-동일한 설정을 적용했습니다. 변경한 펌웨어를 Build → UART Flash한 뒤 사용합니다.
+프레임 하나를 최대 255개 조각으로 나눠 보냅니다. 패킷은 최대 1200바이트이고 정수는 모두 Big-endian입니다.
 
-1. ESP-IDF Serial Monitor 및 같은 포트를 사용하는 터미널을 닫습니다.
-2. VS Code 실행 및 디버그 목록에서 `ESP32-CAM: UART GDB Stub (MB)`를 선택합니다.
-3. 보드가 정상 부팅한 상태에서 F5를 누릅니다. `idf.port`의 UART에 115200 baud로
-   연결하며 Ctrl+C 신호로 실행을 중단합니다. ELF와 보드의 펌웨어는 같은 빌드여야 합니다.
-4. 변수, 호출 스택, 태스크를 확인하고 필요에 따라 중단점·단계 실행을 사용합니다.
-   재개 후 UART 로그는 디버거와 섞일 수 있으므로 로그 관찰은 별도 Monitor 세션을 사용합니다.
-5. 디버깅 종료 후 보드가 멈춰 있으면 RESET을 눌러 일반 실행으로 복귀합니다.
+| 오프셋 | 크기 | 필드 | 내용 |
+| --- | --- | --- | --- |
+| 0 | 2 | `magic` | `0x4B43` (ASCII "KC") |
+| 2 | 2 | `messageId` | 메시지 종류. 아직 정하지 않아 항상 0 |
+| 4 | 4 | `payloadSize` | 오프셋 8부터 끝까지의 바이트 수 |
+| 8 | 2 | `frameId` | 프레임 번호의 하위 16비트 |
+| 10 | 1 | `chunkIndex` | 조각 번호 (0부터) |
+| 11 | 1 | `chunkCount` | 전체 조각 수 |
+| 12 | 2 | `chunkSize` | 이 패킷에 담긴 JPEG 바이트 수 |
+| 14 | `chunkSize` | - | JPEG 조각 |
 
-`launch.json`의 `sessionID`는 설치된 ESP-IDF 확장 2.3.0이 자체 GDB Stub 세션에
-사용하는 식별자입니다. 이 값으로 확장이 JTAG용 `target remote :3333` 및
-`monitor reset halt` 명령을 자동 삽입하는 것을 방지합니다. 확장 업데이트 후
-직접 연결이 동작하지 않으면 다음 공식 IDF Monitor 절차로 사용할 수 있습니다.
-
-ESP-IDF 터미널에서 `idf.py -p /dev/tty.usbserial-140 monitor`를 실행하고,
-부팅 완료 후 Ctrl+C를 누르면 터미널 GDB가 실행됩니다. `bt`, `info locals`,
-`info threads`로 상태를 조회하고 `continue`로 실행을 재개합니다.
-Monitor 종료 키는 Ctrl+]입니다. 포트가 바뀌면 `idf.port`와 Monitor 포트도 변경합니다.
-
-런타임 Stub은 UART0 입력을 사용하며, ESP32의 제한된 중단점 자원을 공유합니다.
-패닉 후 진입한 GDB Stub은 정상 실행 중 진입한 런타임 Stub보다 기능이 제한됩니다.
-이 설정은 개발용이며, UART 입력을 애플리케이션 명령 수신에 사용할 때는 다시 검토합니다.
-
-[ESP-IDF 런타임 GDB Stub 안내](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32/api-guides/tools/idf-monitor.html)
+수신 측은 같은 `frameId`의 조각이 모두 모이면 `chunkIndex` 순서로 이어 붙입니다. UDP라서 조각이 빠질 수 있으니, 일정 시간 안에 다 모이지 않은 프레임은 버립니다.
