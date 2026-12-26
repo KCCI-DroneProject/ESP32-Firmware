@@ -3,6 +3,8 @@
 
 namespace KDrone
 {
+static KCmdItem netGroup("net", "Wi-Fi connection");
+
 K_COMMAND(net, status, "", "print Wi-Fi and IP state")
 {
     const KNetworkManager &manager = KNetworkManager::GetInstance();

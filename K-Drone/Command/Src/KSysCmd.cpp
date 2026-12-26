@@ -8,6 +8,8 @@
 
 namespace KDrone
 {
+static KCmdItem sysGroup("sys", "version, uptime, log level and reboot");
+
 K_COMMAND(sys, version, "", "print firmware version")
 {
     KCmd::Printf("%s\n  ESP32 Firmware v%s\n", K_BANNER, K_ESP_VERSION);

@@ -24,6 +24,10 @@ KCmdItem::KCmdItem(const char *group, const char *name, const char *usage, const
     KCmd::Register(*this);
 }
 
+KCmdItem::KCmdItem(const char *group, const char *desc) : KCmdItem(group, "<command>", "", desc, nullptr)
+{
+}
+
 void KCmd::Register(KCmdItem &item)
 {
     if (first == nullptr)
@@ -140,7 +144,7 @@ void KCmd::Execute(std::string_view args)
             continue;
         }
         isKnownGroup = true;
-        if (IsSameName(name, item->name))
+        if (item->handler != nullptr && IsSameName(name, item->name))
         {
             if (!item->handler(args))
             {
@@ -150,10 +154,15 @@ void KCmd::Execute(std::string_view args)
         }
     }
 
-    // 없는 명령이면 그 그룹의 명령을, 없는 그룹이면 전체 명령을 보여준다.
+    // 없는 명령이면 그 그룹의 명령을, 없는 그룹이면 그룹 목록을 보여준다.
+    if (!isKnownGroup)
+    {
+        Printf("commands:\n");
+    }
     for (const KCmdItem *item = first; item != nullptr; item = item->next)
     {
-        if (!isKnownGroup || IsSameName(group, item->group))
+        const bool isGroupItem = item->handler == nullptr;
+        if (isKnownGroup ? !isGroupItem && IsSameName(group, item->group) : isGroupItem)
         {
             printItem("  ", *item);
         }

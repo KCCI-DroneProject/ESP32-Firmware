@@ -15,6 +15,8 @@ struct KCmdItem final
 
     // 만들어지면서 KCmd::Register()로 자신을 목록에 추가한다.
     KCmdItem(const char *group, const char *name, const char *usage, const char *desc, KHandler handler);
+    // 그룹 소개. help에 "<group> <command> - <desc>"로 보인다. 그룹마다 하나씩 만든다.
+    KCmdItem(const char *group, const char *desc);
     KCmdItem(const KCmdItem &) = delete;
     KCmdItem &operator=(const KCmdItem &) = delete;
 
@@ -22,7 +24,7 @@ struct KCmdItem final
     const char *name;
     const char *usage; // 인자 형식, 인자가 없으면 ""
     const char *desc;
-    KHandler handler;
+    KHandler handler; // 그룹 소개면 nullptr
     KCmdItem *next = nullptr; // 다음 명령, 마지막이면 nullptr
 };
 
