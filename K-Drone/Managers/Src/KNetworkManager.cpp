@@ -1,6 +1,6 @@
 #include "KNetworkManager.h"
 
-#include "esp_log.h"
+#include "KLogger.h"
 #include "esp_wifi_default.h"
 #include "lwip/inet.h"
 #include "nvs_flash.h"
@@ -10,7 +10,6 @@
 
 namespace
 {
-constexpr const char *kNetworkManagerTag = "KNetworkManager";
 const char *WIFI_SSID = "kcci603";
 const char *WIFI_PASSWORD = "@kcci603!";
 } // namespace
@@ -22,7 +21,7 @@ KNetworkManager::~KNetworkManager()
     const esp_err_t result = this->Deinit();
     if (result != ESP_OK)
     {
-        ESP_LOGE(kNetworkManagerTag, "failed to deinitialize wifi: %s", esp_err_to_name(result));
+        KLOG_ERROR("failed to deinitialize wifi: %s", esp_err_to_name(result));
     }
 }
 
@@ -57,7 +56,7 @@ esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPor
     const int descriptor = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (descriptor < 0)
     {
-        ESP_LOGE(kNetworkManagerTag, "failed to create UDP socket: errno=%d", errno);
+        KLOG_ERROR("failed to create UDP socket: errno=%d", errno);
         return ESP_FAIL;
     }
 
@@ -66,7 +65,7 @@ esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPor
     timeout.tv_usec = 20000;
     if (setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) != 0)
     {
-        ESP_LOGE(kNetworkManagerTag, "failed to set UDP send timeout: errno=%d", errno);
+        KLOG_ERROR("failed to set UDP send timeout: errno=%d", errno);
         close(descriptor);
         return ESP_FAIL;
     }
@@ -78,7 +77,7 @@ esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPor
 
     this->serverAddress = destination;
     this->udpSocket = descriptor;
-    ESP_LOGI(kNetworkManagerTag, "UDP socket ready: destination=%s:%u", serverIp, static_cast<unsigned>(serverPort));
+    KLOG_INFO("UDP socket ready: destination=%s:%u", serverIp, static_cast<unsigned>(serverPort));
     return ESP_OK;
 }
 
@@ -102,7 +101,7 @@ esp_err_t KNetworkManager::Send(const std::uint8_t *data, std::size_t size) noex
     if (sent < 0)
     {
         const int error = errno;
-        ESP_LOGW(kNetworkManagerTag, "UDP send failed: errno=%d", error);
+        KLOG_WARN("UDP send failed: errno=%d", error);
         if (error == EAGAIN || error == EWOULDBLOCK)
         {
             return ESP_ERR_TIMEOUT;
@@ -123,7 +122,7 @@ esp_err_t KNetworkManager::UDPDeinit() noexcept
     this->serverAddress = {};
     if (descriptor >= 0 && close(descriptor) != 0)
     {
-        ESP_LOGW(kNetworkManagerTag, "failed to close UDP socket: errno=%d", errno);
+        KLOG_WARN("failed to close UDP socket: errno=%d", errno);
         return ESP_FAIL;
     }
     return ESP_OK;
@@ -141,12 +140,12 @@ void KNetworkManager::handleWIFIEvent(esp_event_base_t eventBase, std::int32_t e
                 return;
             }
             this->ipReady.store(true);
-            ESP_LOGI(kNetworkManagerTag, "station got IP: " IPSTR, IP2STR(&event->ip_info.ip));
+            KLOG_INFO("station got IP: " IPSTR, IP2STR(&event->ip_info.ip));
         }
         else if (eventId == IP_EVENT_STA_LOST_IP)
         {
             this->ipReady.store(false);
-            ESP_LOGW(kNetworkManagerTag, "station lost IP");
+            KLOG_WARN("station lost IP");
         }
         return;
     }
@@ -162,7 +161,7 @@ void KNetworkManager::handleWIFIEvent(esp_event_base_t eventBase, std::int32_t e
         this->wifiStarted.store(true);
         this->wifiDisconnectRequested.store(false);
         this->wifiConnected.store(true);
-        ESP_LOGI(kNetworkManagerTag, "wifi connected to AP");
+        KLOG_INFO("wifi connected to AP");
     }
     else if (eventId == WIFI_EVENT_STA_DISCONNECTED)
     {
@@ -176,8 +175,8 @@ void KNetworkManager::handleWIFIEvent(esp_event_base_t eventBase, std::int32_t e
         const auto *event = static_cast<const wifi_event_sta_disconnected_t *>(eventData);
         if (event != nullptr)
         {
-            ESP_LOGW(kNetworkManagerTag, "wifi disconnected: reason=%u, requested=%s",
-                     static_cast<unsigned>(event->reason), disconnectRequested ? "yes" : "no");
+            KLOG_WARN("wifi disconnected: reason=%u, requested=%s",
+                      static_cast<unsigned>(event->reason), disconnectRequested ? "yes" : "no");
         }
     }
 }
@@ -232,7 +231,7 @@ esp_err_t KNetworkManager::Init() noexcept
         const esp_err_t cleanupResult = this->Deinit();
         if (cleanupResult != ESP_OK)
         {
-            ESP_LOGW(kNetworkManagerTag, "wifi cleanup failed: %s", esp_err_to_name(cleanupResult));
+            KLOG_WARN("wifi cleanup failed: %s", esp_err_to_name(cleanupResult));
         }
         return error;
     };
@@ -320,7 +319,7 @@ esp_err_t KNetworkManager::Deinit() noexcept
     const esp_err_t udpResult = this->UDPDeinit();
     if (udpResult != ESP_OK)
     {
-        ESP_LOGW(kNetworkManagerTag, "UDP cleanup failed: %s", esp_err_to_name(udpResult));
+        KLOG_WARN("UDP cleanup failed: %s", esp_err_to_name(udpResult));
     }
 
     // 정지로 발생하는 해제 이벤트가 드라이버 상태를 다시 true로 바꾸지 않도록
@@ -410,7 +409,7 @@ esp_err_t KNetworkManager::WIFIConnect() noexcept
     {
         return result;
     }
-    ESP_LOGI(kNetworkManagerTag, "wifi connection requested; waiting for AP connection");
+    KLOG_INFO("wifi connection requested; waiting for AP connection");
     return ESP_OK;
 }
 

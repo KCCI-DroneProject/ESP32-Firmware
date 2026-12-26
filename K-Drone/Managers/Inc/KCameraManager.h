@@ -32,7 +32,6 @@ struct Frame
 
 namespace KDrone
 {
-constexpr const char *TAG = "KCameraManager";
 constexpr std::size_t kCameraFrameBufferCount = 2;
 
 class KCameraManager final : public KSingleton<KCameraManager>

@@ -4,7 +4,6 @@
 #include "freertos/event_groups.h"
 namespace KDrone
 {
-constexpr const char *kCameraTaskTag = "KCameraTask";
 constexpr const uint32_t kStackBytes = 4096;
 constexpr UBaseType_t kPriority = 5;
 

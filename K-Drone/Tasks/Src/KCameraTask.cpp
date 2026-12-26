@@ -1,7 +1,7 @@
 #include "KCameraTask.h"
 #include "KCameraManager.h"
 #include "esp_err.h"
-#include "esp_log.h"
+#include "KLogger.h"
 #include "freertos/projdefs.h"
 #include "freertos/task.h"
 #include "freertos/timers.h"
@@ -42,7 +42,7 @@ esp_err_t KCameraTask::start(const FrameQueues &queues)
         xTaskCreatePinnedToCore(taskEntry, "camera task", kStackBytes, &task, kPriority, nullptr, kCoreId);
     if (result != pdPASS)
     {
-        ESP_LOGE(kCameraTaskTag, "failed to create camera task\n");
+        KLOG_ERROR("failed to create camera task");
         task.isStarted.store(false);
         task.isRunning.store(false);
         return ESP_ERR_NO_MEM;
@@ -114,7 +114,7 @@ void KCameraTask::run()
     }
     if (lightResult != ESP_OK)
     {
-        ESP_LOGW(kCameraTaskTag, "automatic night vision unavailable: %s", esp_err_to_name(lightResult));
+        KLOG_WARN("automatic night vision unavailable: %s", esp_err_to_name(lightResult));
         manager.stopNightVision();
     }
 
@@ -123,12 +123,12 @@ void KCameraTask::run()
         const esp_err_t result = manager.releaseFrame(frame);
         if (result != ESP_OK)
         {
-            ESP_LOGE(kCameraTaskTag, "failed to release returned frame: %s", esp_err_to_name(result));
+            KLOG_ERROR("failed to release returned frame: %s", esp_err_to_name(result));
         }
     };
 
-    ESP_LOGI(kCameraTaskTag, "camera task started on core=%d with %zu frame buffers",
-             static_cast<int>(xPortGetCoreID()), kCameraFrameBufferCount);
+    KLOG_INFO("camera task started on core=%d with %zu frame buffers",
+              static_cast<int>(xPortGetCoreID()), kCameraFrameBufferCount);
     while (!this->isStopRequested.load())
     {
         Frame frame{};
@@ -142,7 +142,7 @@ void KCameraTask::run()
         }
         else
         {
-            ESP_LOGW(kCameraTaskTag, "failed to acquire frame: %s", esp_err_to_name(result));
+            KLOG_WARN("failed to acquire frame: %s", esp_err_to_name(result));
         }
         // 프레임을 먼저 전달한 뒤 주기적인 조도 측정을 처리합니다.
         if (lightSampleDue.exchange(false))
@@ -203,12 +203,12 @@ bool KCameraTask::processFrame(Frame &frame) noexcept
     const FrameMetadata metadata = frame.metadata;
     if (xQueueSend(this->frameQueues.readyFrames, &frame, 0) != pdTRUE)
     {
-        ESP_LOGW(kCameraTaskTag, "frame queue full; dropping frame id=%" PRIu32, metadata.frameId);
+        KLOG_WARN("frame queue full; dropping frame id=%" PRIu32, metadata.frameId);
         return false;
     }
     // 전송 성공 후에는 Network Task가 반환할 때까지 이 버퍼를 사용하지 않습니다.
     frame = {};
-    ESP_LOGI(kCameraTaskTag, "frame queued: id=%" PRIu32 " resolution=%zu*%zu size=%zu", metadata.frameId,
-             metadata.width, metadata.height, metadata.payloadSize);
+    KLOG_INFO("frame queued: id=%" PRIu32 " resolution=%zu*%zu size=%zu", metadata.frameId,
+              metadata.width, metadata.height, metadata.payloadSize);
     return true;
 }

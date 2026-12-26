@@ -1,6 +1,6 @@
 #include "KCameraManager.h"
 
-#include "esp_log.h"
+#include "KLogger.h"
 #include "esp_timer.h"
 using namespace KDrone;
 
@@ -54,7 +54,7 @@ KCameraManager::~KCameraManager() noexcept
     const esp_err_t err = Deinit();
     if (err != ESP_OK)
     {
-        ESP_LOGE(TAG, "failed to Deinitialize : %s", esp_err_to_name(err));
+        KLOG_ERROR("failed to Deinitialize : %s", esp_err_to_name(err));
     }
 }
 
@@ -62,14 +62,14 @@ esp_err_t KCameraManager::Init()
 {
     if (isInitialized || esp_camera_sensor_get() != nullptr)
     {
-        ESP_LOGE(TAG, "failed to get esp camera sensor. Or camera is running already\n");
+        KLOG_ERROR("failed to get esp camera sensor. Or camera is running already");
         return ESP_ERR_INVALID_STATE;
     }
     const camera_config_t config = createCameraConfig();
     esp_err_t err = validateConfig(config);
     if (err != ESP_OK)
     {
-        ESP_LOGE(TAG, "Invalid camera configuration: %s", esp_err_to_name(err));
+        KLOG_ERROR("Invalid camera configuration: %s", esp_err_to_name(err));
         return err;
     }
 
@@ -78,7 +78,7 @@ esp_err_t KCameraManager::Init()
     err = esp_camera_init(&config);
     if (err != ESP_OK)
     {
-        ESP_LOGE(TAG, "Camera initialization failed: %s", esp_err_to_name(err));
+        KLOG_ERROR("Camera initialization failed: %s", esp_err_to_name(err));
         return err;
     }
 
@@ -119,7 +119,7 @@ esp_err_t KCameraManager::acquireFrame(Frame &outFrame)
     camera_fb_t *frame = esp_camera_fb_get();
     if (frame == nullptr)
     {
-        ESP_LOGW(TAG, "Failed to acquire frame");
+        KLOG_WARN("Failed to acquire frame");
         return ESP_FAIL;
     }
     const std::int64_t acquiredAtUs = esp_timer_get_time();
@@ -127,7 +127,7 @@ esp_err_t KCameraManager::acquireFrame(Frame &outFrame)
     if (err != ESP_OK)
     {
         esp_camera_fb_return(frame);
-        ESP_LOGW(TAG, "Invalid Frame: %s", esp_err_to_name(err));
+        KLOG_WARN("Invalid Frame: %s", esp_err_to_name(err));
         return err;
     }
     outFrame.data = frame->buf;
@@ -278,7 +278,7 @@ void KCameraManager::sampleAmbientLight()
     if (irControl.setNightMode(!nightMode) == ESP_OK)
     {
         nightMode = !nightMode;
-        ESP_LOGI(TAG, "%s mode at %.1f lux", nightMode ? "night" : "day", lux);
+        KLOG_INFO("%s mode at %.1f lux", nightMode ? "night" : "day", lux);
     }
 }
 

@@ -2,7 +2,7 @@
 #include "KCameraTask.h"
 #include "KNetworkManager.h"
 
-#include "esp_log.h"
+#include "KLogger.h"
 #include "freertos/task.h"
 #include <algorithm>
 #include <cinttypes>
@@ -10,7 +10,6 @@
 
 namespace
 {
-constexpr const char *kNetworkTaskTag = "KNetworkTask";
 constexpr const char *kUDPServerIp = "10.10.16.172";
 constexpr std::uint16_t kUDPServerPort = 9900;
 } // namespace
@@ -42,7 +41,7 @@ esp_err_t KNetworkTask::start(const FrameQueues &queues)
     if (result != pdPASS)
     {
         isStarted.store(false);
-        ESP_LOGE(kNetworkTaskTag, "failed to create network task");
+        KLOG_ERROR("failed to create network task");
         return ESP_ERR_NO_MEM;
     }
 
@@ -168,8 +167,8 @@ esp_err_t KNetworkTask::sendFrame(KNetworkManager &manager, const Frame &frame) 
             return result;
         }
     }
-    ESP_LOGD(kNetworkTaskTag, "frame sent: id=%" PRIu32 " bytes=%zu chunks=%u", frame.metadata.frameId,
-             frame.metadata.payloadSize, static_cast<unsigned>(chunkCount));
+    KLOG_DEBUG("frame sent: id=%" PRIu32 " bytes=%zu chunks=%u", frame.metadata.frameId,
+               frame.metadata.payloadSize, static_cast<unsigned>(chunkCount));
     return ESP_OK;
 }
 
@@ -218,7 +217,7 @@ void KNetworkTask::networkTaskFun(void *arg)
     auto &manager = KNetworkManager::GetInstance();
     auto &cameraTask = KCameraTask::getInstance();
     TickType_t lastUDPAttempt = xTaskGetTickCount();
-    ESP_LOGI(kNetworkTaskTag, "network task started on core=%d", static_cast<int>(xPortGetCoreID()));
+    KLOG_INFO("network task started on core=%d", static_cast<int>(xPortGetCoreID()));
     // 종료 요청 후에도 카메라가 모든 프레임을 회수할 때까지 반환 Queue를 처리합니다.
     while (!isStopRequested.load() || cameraTask.checkIsStarted())
     {
@@ -230,8 +229,8 @@ void KNetworkTask::networkTaskFun(void *arg)
             {
                 const auto result = sendFrame(manager, frame);
                 if (result != ESP_OK)
-                    ESP_LOGW(kNetworkTaskTag, "dropping frame id=%" PRIu32 ": %s", frame.metadata.frameId,
-                             esp_err_to_name(result));
+                    KLOG_WARN("dropping frame id=%" PRIu32 ": %s", frame.metadata.frameId,
+                              esp_err_to_name(result));
             }
             xQueueSend(frameQueues.returnedFrames, &frame, portMAX_DELAY);
         }

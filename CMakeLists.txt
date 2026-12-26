@@ -17,7 +17,9 @@ if(DEFINED COMPONENT_DIR)
             "K-Drone/App/Inc"
             "K-Drone/Drivers/Inc"
             "K-Drone/Managers/Inc"
+            "K-Drone/System/Inc"
             "K-Drone/Tasks/Inc"
+            "K-Drone/Utils/Inc"
         REQUIRES
             espressif__esp32-camera
             freertos

@@ -13,6 +13,8 @@
 | `K-Drone/Tasks/` | FreeRTOS Task | 자유 |
 | `K-Drone/Managers/` | 카메라, 네트워크처럼 하나뿐인 자원을 관리하는 싱글턴 | 자유 |
 | `K-Drone/Drivers/` | 센서, GPIO 등 개별 부품 제어 | 자유 |
+| `K-Drone/System/` | 펌웨어 버전, `K_DEBUG` 등 공통 정의(`KDefine.h`) | 자유 |
+| `K-Drone/Utils/` | 로그(`KLogger.h`) 등 공용 도구 | 자유 |
 | `sdkconfig.defaults`, `sdkconfig.release` | 공통 설정, 릴리스에서 덮어쓰는 설정 | 필요할 때만 |
 | `managed_components/`, `build*/`, `sdkconfig` | 자동 생성 (Git 제외) | 수정하지 않는다 |
 
@@ -40,8 +42,8 @@
 - 기존 코드에는 camelCase 함수(`acquireFrame`)와 `k` 접두사 상수(`kStackBytes`)가 남아 있다. 새 코드는 위 규칙을 따르고, 기존 이름은 요청이 있을 때만 바꾼다.
 
 ### ESP-IDF 예외
-- `K_DECLARE_SINGLETON`은 `friend`와 생성자 선언을 함수로 대신할 수 없어 허용한 매크로다. 다른 매크로 함수는 만들지 않는다.
-- 로그는 `ESP_LOGx`를 쓴다. `std::format`과 `iostream`은 펌웨어 크기를 크게 늘리므로 쓰지 않는다.
+- `K_DECLARE_SINGLETON`은 `friend`와 생성자 선언을 함수로 대신할 수 없어 허용한 매크로다. `KLOG_*`도 파일 이름을 태그로 붙이려고 허용한다. 다른 매크로 함수는 만들지 않는다.
+- 로그는 `KLOG_ERROR`, `KLOG_WARN`, `KLOG_INFO`, `KLOG_DEBUG`를 쓴다. `ESP_LOGx`를 직접 부르지 않는다. `KLOG_DEBUG`는 Debug 빌드에서만 출력된다. `std::format`과 `iostream`은 펌웨어 크기를 크게 늘리므로 쓰지 않는다.
 - 오류는 예외 대신 `esp_err_t`로 반환하고, 호출한 쪽에서 반드시 확인한다.
 - ESP-IDF와 FreeRTOS에 넘기는 콜백은 `static` 멤버 함수나 캡처 없는 람다로 만들고, 객체는 `void*` 인자로 전달한다.
 
