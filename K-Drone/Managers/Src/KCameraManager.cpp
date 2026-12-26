@@ -6,7 +6,7 @@ using namespace KDrone;
 
 namespace
 {
-camera_config_t createCameraConfig()
+camera_config_t CreateCameraConfig()
 {
     camera_config_t config{};
 
@@ -65,8 +65,8 @@ esp_err_t KCameraManager::Init()
         KLOG_ERROR("failed to get esp camera sensor. Or camera is running already");
         return ESP_ERR_INVALID_STATE;
     }
-    const camera_config_t config = createCameraConfig();
-    esp_err_t err = validateConfig(config);
+    const camera_config_t config = CreateCameraConfig();
+    esp_err_t err = ValidateConfig(config);
     if (err != ESP_OK)
     {
         KLOG_ERROR("Invalid camera configuration: %s", esp_err_to_name(err));
@@ -95,7 +95,7 @@ esp_err_t KCameraManager::Deinit()
     {
         return ESP_OK;
     }
-    if (hasAcquiredFrame())
+    if (HasAcquiredFrame())
     {
         return ESP_ERR_INVALID_STATE;
     }
@@ -109,10 +109,10 @@ esp_err_t KCameraManager::Deinit()
     return err;
 }
 
-esp_err_t KCameraManager::acquireFrame(Frame &outFrame)
+esp_err_t KCameraManager::AcquireFrame(Frame &outFrame)
 {
     outFrame = {};
-    if (!canAcquireFrame())
+    if (!CanAcquireFrame())
     {
         return ESP_ERR_INVALID_STATE;
     }
@@ -123,7 +123,7 @@ esp_err_t KCameraManager::acquireFrame(Frame &outFrame)
         return ESP_FAIL;
     }
     const std::int64_t acquiredAtUs = esp_timer_get_time();
-    const esp_err_t err = validateFrame(*frame);
+    const esp_err_t err = ValidateFrame(*frame);
     if (err != ESP_OK)
     {
         esp_camera_fb_return(frame);
@@ -131,7 +131,7 @@ esp_err_t KCameraManager::acquireFrame(Frame &outFrame)
         return err;
     }
     outFrame.data = frame->buf;
-    outFrame.metadata = createMetadata(*frame, nextFrameId, acquiredAtUs);
+    outFrame.metadata = CreateMetadata(*frame, nextFrameId, acquiredAtUs);
     outFrame.bufferHandle = frame;
     for (auto &slot : acquiredFrames)
     {
@@ -146,7 +146,7 @@ esp_err_t KCameraManager::acquireFrame(Frame &outFrame)
     return ESP_OK;
 }
 
-esp_err_t KCameraManager::releaseFrame(Frame &frame) noexcept
+esp_err_t KCameraManager::ReleaseFrame(Frame &frame) noexcept
 {
     for (auto &slot : acquiredFrames)
     {
@@ -161,9 +161,9 @@ esp_err_t KCameraManager::releaseFrame(Frame &frame) noexcept
     return ESP_ERR_INVALID_ARG;
 }
 
-bool KCameraManager::checkIsInitialized() const noexcept { return isInitialized; }
+bool KCameraManager::CheckIsInitialized() const noexcept { return isInitialized; }
 
-bool KCameraManager::hasAcquiredFrame() const noexcept
+bool KCameraManager::HasAcquiredFrame() const noexcept
 {
     for (const auto &slot : acquiredFrames)
     {
@@ -175,7 +175,7 @@ bool KCameraManager::hasAcquiredFrame() const noexcept
     return false;
 }
 
-bool KCameraManager::canAcquireFrame() const noexcept
+bool KCameraManager::CanAcquireFrame() const noexcept
 {
     if (!isInitialized)
     {
@@ -192,7 +192,7 @@ bool KCameraManager::canAcquireFrame() const noexcept
     return count < config.fb_count;
 }
 
-esp_err_t KCameraManager::validateConfig(const camera_config_t &config) const
+esp_err_t KCameraManager::ValidateConfig(const camera_config_t &config) const
 {
     if (config.pixel_format != PIXFORMAT_JPEG)
     {
@@ -219,7 +219,7 @@ esp_err_t KCameraManager::validateConfig(const camera_config_t &config) const
     return ESP_OK;
 }
 
-esp_err_t KCameraManager::validateFrame(const camera_fb_t &frame) const
+esp_err_t KCameraManager::ValidateFrame(const camera_fb_t &frame) const
 {
     if (frame.buf == nullptr)
         return ESP_ERR_INVALID_RESPONSE;
@@ -232,7 +232,7 @@ esp_err_t KCameraManager::validateFrame(const camera_fb_t &frame) const
     return hasSOI && hasEOI ? ESP_OK : ESP_ERR_INVALID_RESPONSE;
 }
 
-FrameMetadata KCameraManager::createMetadata(const camera_fb_t &frame, std::uint32_t frameId,
+FrameMetadata KCameraManager::CreateMetadata(const camera_fb_t &frame, std::uint32_t frameId,
                                              std::int64_t acquiredAtUs) const
 {
     FrameMetadata metadata{};
@@ -245,14 +245,14 @@ FrameMetadata KCameraManager::createMetadata(const camera_fb_t &frame, std::uint
     return metadata;
 }
 
-esp_err_t KCameraManager::initializeNightVision()
+esp_err_t KCameraManager::InitializeNightVision()
 {
-    auto result = irControl.initialize();
+    auto result = irControl.Initialize();
     if (result == ESP_OK)
-        result = lightSensor.initialize();
+        result = lightSensor.Initialize();
     if (result != ESP_OK)
     {
-        stopNightVision();
+        StopNightVision();
         return result;
     }
     nightMode = false;
@@ -260,10 +260,10 @@ esp_err_t KCameraManager::initializeNightVision()
     return ESP_OK;
 }
 
-void KCameraManager::sampleAmbientLight()
+void KCameraManager::SampleAmbientLight()
 {
     float lux = 0;
-    if (lightSensor.readLux(lux) != ESP_OK)
+    if (lightSensor.ReadLux(lux) != ESP_OK)
     {
         consecutiveSamples = 0;
         return;
@@ -275,15 +275,15 @@ void KCameraManager::sampleAmbientLight()
     if (consecutiveSamples < 2)
         return;
     consecutiveSamples = 0;
-    if (irControl.setNightMode(!nightMode) == ESP_OK)
+    if (irControl.SetNightMode(!nightMode) == ESP_OK)
     {
         nightMode = !nightMode;
         KLOG_INFO("%s mode at %.1f lux", nightMode ? "night" : "day", lux);
     }
 }
 
-void KCameraManager::stopNightVision()
+void KCameraManager::StopNightVision()
 {
-    irControl.deinitialize();
-    lightSensor.deinitialize();
+    irControl.Deinitialize();
+    lightSensor.Deinitialize();
 }

@@ -9,13 +9,13 @@
 
 using namespace KDrone;
 
-esp_err_t KCameraTask::start(const FrameQueues &queues)
+esp_err_t KCameraTask::Start(const FrameQueues &queues)
 {
     if (queues.readyFrames == nullptr || queues.returnedFrames == nullptr)
     {
         return ESP_ERR_INVALID_ARG;
     }
-    KCameraTask &task = KCameraTask::getInstance();
+    KCameraTask &task = KCameraTask::GetInstance();
 
     if (task.isStarted.exchange(true))
     {
@@ -32,14 +32,14 @@ esp_err_t KCameraTask::start(const FrameQueues &queues)
     task.isRunning.store(false);
     task.isStopRequested.store(false);
     task.frameQueues = queues;
-    if (!KCameraManager::GetInstance().checkIsInitialized())
+    if (!KCameraManager::GetInstance().CheckIsInitialized())
     {
         task.isStarted.store(false);
         return ESP_ERR_INVALID_STATE;
     }
 
     const BaseType_t result =
-        xTaskCreatePinnedToCore(taskEntry, "camera task", kStackBytes, &task, kPriority, nullptr, kCoreId);
+        xTaskCreatePinnedToCore(TaskEntry, "camera task", kStackBytes, &task, kPriority, nullptr, kCoreId);
     if (result != pdPASS)
     {
         KLOG_ERROR("failed to create camera task");
@@ -51,14 +51,14 @@ esp_err_t KCameraTask::start(const FrameQueues &queues)
     return ESP_OK;
 }
 
-void KCameraTask::requestStop() noexcept
+void KCameraTask::RequestStop() noexcept
 {
     isStopRequested.store(true);
     if (captureEvents)
         xEventGroupSetBits(captureEvents, BIT1);
 }
 
-void KCameraTask::setNetworkReady(bool ready) noexcept
+void KCameraTask::SetNetworkReady(bool ready) noexcept
 {
     if (!captureEvents)
         return;
@@ -68,40 +68,40 @@ void KCameraTask::setNetworkReady(bool ready) noexcept
         xEventGroupClearBits(captureEvents, BIT0);
 }
 
-bool KCameraTask::checkIsRunning() const noexcept { return this->isRunning.load(); }
-bool KCameraTask::checkIsStarted() const noexcept { return this->isStarted.load(); }
+bool KCameraTask::CheckIsRunning() const noexcept { return this->isRunning.load(); }
+bool KCameraTask::CheckIsStarted() const noexcept { return this->isStarted.load(); }
 
-void KCameraTask::taskEntry(void *arg)
+void KCameraTask::TaskEntry(void *arg)
 {
     if (arg != nullptr)
     {
         KCameraTask &obj = *static_cast<KCameraTask *>(arg);
         obj.isRunning.store(true);
-        obj.run();
+        obj.Run();
         obj.isRunning.store(false);
         obj.isStarted.store(false);
     }
     vTaskDelete(nullptr);
 }
-esp_err_t KCameraTask::initCamera()
+esp_err_t KCameraTask::InitCamera()
 {
     if (isStarted.load())
         return ESP_ERR_INVALID_STATE;
     return KCameraManager::GetInstance().Init();
 }
 
-esp_err_t KCameraTask::deInitCamera()
+esp_err_t KCameraTask::DeinitCamera()
 {
     if (isStarted.load())
         return ESP_ERR_INVALID_STATE;
     return KCameraManager::GetInstance().Deinit();
 }
 
-void KCameraTask::run()
+void KCameraTask::Run()
 {
     KCameraManager &manager = KCameraManager::GetInstance();
     TimerHandle_t lightTimer = nullptr;
-    auto lightResult = manager.initializeNightVision();
+    auto lightResult = manager.InitializeNightVision();
     if (lightResult == ESP_OK)
     {
         lightSampleDue.store(false);
@@ -115,12 +115,12 @@ void KCameraTask::run()
     if (lightResult != ESP_OK)
     {
         KLOG_WARN("automatic night vision unavailable: %s", esp_err_to_name(lightResult));
-        manager.stopNightVision();
+        manager.StopNightVision();
     }
 
     const auto releaseReturnedFrame = [&manager](Frame &frame)
     {
-        const esp_err_t result = manager.releaseFrame(frame);
+        const esp_err_t result = manager.ReleaseFrame(frame);
         if (result != ESP_OK)
         {
             KLOG_ERROR("failed to release returned frame: %s", esp_err_to_name(result));
@@ -132,10 +132,10 @@ void KCameraTask::run()
     while (!this->isStopRequested.load())
     {
         Frame frame{};
-        const esp_err_t result = manager.acquireFrame(frame);
+        const esp_err_t result = manager.AcquireFrame(frame);
         if (result == ESP_OK)
         {
-            if (!processFrame(frame))
+            if (!ProcessFrame(frame))
             {
                 releaseReturnedFrame(frame);
             }
@@ -146,7 +146,7 @@ void KCameraTask::run()
         }
         // 프레임을 먼저 전달한 뒤 주기적인 조도 측정을 처리합니다.
         if (lightSampleDue.exchange(false))
-            manager.sampleAmbientLight();
+            manager.SampleAmbientLight();
         Frame returnedFrame{};
         while (xQueueReceive(this->frameQueues.returnedFrames, &returnedFrame, 0) == pdTRUE)
         {
@@ -160,7 +160,7 @@ void KCameraTask::run()
         if (!(xEventGroupGetBits(captureEvents) & BIT0))
         {
             // 송신 중인 버퍼를 모두 회수한 뒤 재연결 또는 종료 알림까지 Blocked 상태로 대기합니다.
-            if (manager.hasAcquiredFrame())
+            if (manager.HasAcquiredFrame())
             {
                 if (xQueueReceive(frameQueues.returnedFrames, &returnedFrame, pdMS_TO_TICKS(100)) == pdTRUE)
                     releaseReturnedFrame(returnedFrame);
@@ -169,7 +169,7 @@ void KCameraTask::run()
                 xEventGroupWaitBits(captureEvents, BIT0 | BIT1, pdFALSE, pdFALSE, portMAX_DELAY);
             continue;
         }
-        if (!manager.canAcquireFrame())
+        if (!manager.CanAcquireFrame())
         {
             // 두 버퍼가 모두 전달된 동안에는 반환을 기다리며 Blocked 상태로 대기합니다.
             if (xQueueReceive(this->frameQueues.returnedFrames, &returnedFrame, pdMS_TO_TICKS(100)) == pdTRUE)
@@ -185,10 +185,10 @@ void KCameraTask::run()
 
     if (lightTimer)
         xTimerDelete(lightTimer, portMAX_DELAY);
-    manager.stopNightVision();
+    manager.StopNightVision();
 
     // Network Task가 아직 읽고 있는 버퍼를 해제하지 않습니다.
-    while (manager.hasAcquiredFrame())
+    while (manager.HasAcquiredFrame())
     {
         Frame returnedFrame{};
         if (xQueueReceive(this->frameQueues.returnedFrames, &returnedFrame, pdMS_TO_TICKS(100)) == pdTRUE)
@@ -198,7 +198,7 @@ void KCameraTask::run()
     }
 }
 
-bool KCameraTask::processFrame(Frame &frame) noexcept
+bool KCameraTask::ProcessFrame(Frame &frame) noexcept
 {
     const FrameMetadata metadata = frame.metadata;
     if (xQueueSend(this->frameQueues.readyFrames, &frame, 0) != pdTRUE)

@@ -11,21 +11,21 @@ extern "C" void app_main(void)
 
     static KDrone::KApp app;
     esp_err_t result;
-    while ((result = app.init()) != ESP_OK)
+    while ((result = app.Init()) != ESP_OK)
     {
         KLOG_WARN("initialization failed: %s; retrying in 1 second",
                   esp_err_to_name(result));
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 
-    result = app.start();
+    result = app.Start();
     if (result == ESP_OK)
     {
-        while (!app.shouldStop())
+        while (!app.ShouldStop())
             vTaskDelay(pdMS_TO_TICKS(100));
     }
 
-    const auto cleanupResult = app.end();
+    const auto cleanupResult = app.End();
     ESP_ERROR_CHECK(result);
     ESP_ERROR_CHECK(cleanupResult);
 }

@@ -17,14 +17,14 @@ class KCameraTask final
     KCameraTask &operator=(const KCameraTask &) = delete;
     KCameraTask &operator=(KCameraTask &&) = delete;
 
-    esp_err_t initCamera();
-    esp_err_t deInitCamera();
-    static esp_err_t start(const FrameQueues &queues);
-    void requestStop() noexcept;
-    void setNetworkReady(bool ready) noexcept;
-    bool checkIsRunning() const noexcept;
-    bool checkIsStarted() const noexcept;
-    static KCameraTask &getInstance()
+    esp_err_t InitCamera();
+    esp_err_t DeinitCamera();
+    static esp_err_t Start(const FrameQueues &queues);
+    void RequestStop() noexcept;
+    void SetNetworkReady(bool ready) noexcept;
+    bool CheckIsRunning() const noexcept;
+    bool CheckIsStarted() const noexcept;
+    static KCameraTask &GetInstance()
     {
         static KCameraTask task;
         return task;
@@ -32,10 +32,10 @@ class KCameraTask final
 
   private:
     static constexpr BaseType_t kCoreId = 1;
-    static void taskEntry(void *arg);
-    void run();
+    static void TaskEntry(void *arg);
+    void Run();
     // 성공하면 Queue로 소유권을 전달하고 로컬 Frame을 비웁니다.
-    bool processFrame(Frame &frame) noexcept;
+    bool ProcessFrame(Frame &frame) noexcept;
 
   private:
     EventGroupHandle_t captureEvents = nullptr;

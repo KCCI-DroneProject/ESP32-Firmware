@@ -5,11 +5,11 @@
 namespace KDrone
 {
 KApp::KApp()
-    : cameraTask(KCameraTask::getInstance()), networkTask(KNetworkTask::getInstance())
+    : cameraTask(KCameraTask::GetInstance()), networkTask(KNetworkTask::GetInstance())
 {
 }
 
-esp_err_t KApp::initializeTokayPower()
+esp_err_t KApp::InitializeTokayPower()
 {
     constexpr gpio_num_t powerEnablePin = GPIO_NUM_14;
     gpio_config_t config{};
@@ -22,11 +22,11 @@ esp_err_t KApp::initializeTokayPower()
     return result == ESP_OK ? gpio_config(&config) : result;
 }
 
-esp_err_t KApp::init()
+esp_err_t KApp::Init()
 {
     if (frameQueues.readyFrames || frameQueues.returnedFrames)
         return ESP_ERR_INVALID_STATE;
-    auto result = initializeTokayPower();
+    auto result = InitializeTokayPower();
     if (result != ESP_OK)
         return result;
 
@@ -34,68 +34,68 @@ esp_err_t KApp::init()
     frameQueues.returnedFrames = xQueueCreate(kReturnedFrameQueueLength, sizeof(Frame));
     if (!frameQueues.readyFrames || !frameQueues.returnedFrames)
     {
-        end();
+        End();
         return ESP_ERR_NO_MEM;
     }
-    result = networkTask.initNetwork();
+    result = networkTask.InitNetwork();
     if (result != ESP_OK)
     {
-        end();
+        End();
         return result;
     }
     networkInitialized = true;
-    result = cameraTask.initCamera();
+    result = cameraTask.InitCamera();
     if (result != ESP_OK)
     {
-        end();
+        End();
         return result;
     }
     cameraInitialized = true;
     return ESP_OK;
 }
 
-esp_err_t KApp::start()
+esp_err_t KApp::Start()
 {
     if (!cameraInitialized || !networkInitialized || started)
         return ESP_ERR_INVALID_STATE;
-    auto result = networkTask.start(frameQueues);
+    auto result = networkTask.Start(frameQueues);
     if (result == ESP_OK)
-        result = cameraTask.start(frameQueues);
+        result = cameraTask.Start(frameQueues);
     if (result != ESP_OK)
     {
-        end();
+        End();
         return result;
     }
-    cameraTask.setNetworkReady(true);
+    cameraTask.SetNetworkReady(true);
     started = true;
     return ESP_OK;
 }
 
-bool KApp::shouldStop() const noexcept
+bool KApp::ShouldStop() const noexcept
 {
-    return !started || networkTask.checkStopRequested() ||
-           !networkTask.checkIsStarted() || !cameraTask.checkIsStarted();
+    return !started || networkTask.CheckStopRequested() ||
+           !networkTask.CheckIsStarted() || !cameraTask.CheckIsStarted();
 }
 
-esp_err_t KApp::end()
+esp_err_t KApp::End()
 {
-    cameraTask.requestStop();
-    networkTask.end();
+    cameraTask.RequestStop();
+    networkTask.End();
     // 카메라가 모든 버퍼를 돌려받을 때까지 Network Task의 반환 처리를 유지합니다.
-    while (cameraTask.checkIsStarted() || networkTask.checkIsStarted())
+    while (cameraTask.CheckIsStarted() || networkTask.CheckIsStarted())
         vTaskDelay(pdMS_TO_TICKS(100));
     started = false;
 
     esp_err_t result = ESP_OK;
     if (cameraInitialized)
     {
-        result = cameraTask.deInitCamera();
+        result = cameraTask.DeinitCamera();
         if (result == ESP_OK)
             cameraInitialized = false;
     }
     if (networkInitialized)
     {
-        const auto networkResult = networkTask.deInitNetwork();
+        const auto networkResult = networkTask.DeinitNetwork();
         if (networkResult == ESP_OK)
             networkInitialized = false;
         if (result == ESP_OK)

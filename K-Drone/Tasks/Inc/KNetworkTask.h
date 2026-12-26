@@ -51,15 +51,15 @@ struct FramePacket
 class KNetworkTask final
 {
   public:
-    // initNetwork가 Wi-Fi/IP/UDP를 준비한 뒤 start로 송신 태스크를 생성합니다.
-    static esp_err_t initNetwork();
-    static esp_err_t deInitNetwork();
-    static bool checkIsStarted() noexcept;
-    static bool checkStopRequested() noexcept;
-    static esp_err_t start(const FrameQueues &queues);
+    // InitNetwork가 Wi-Fi/IP/UDP를 준비한 뒤 Start로 송신 태스크를 생성합니다.
+    static esp_err_t InitNetwork();
+    static esp_err_t DeinitNetwork();
+    static bool CheckIsStarted() noexcept;
+    static bool CheckStopRequested() noexcept;
+    static esp_err_t Start(const FrameQueues &queues);
     // 실행 중인 Task에 종료를 요청합니다. 자원 정리는 Task에서 수행합니다.
-    static void end() noexcept;
-    static KNetworkTask &getInstance()
+    static void End() noexcept;
+    static KNetworkTask &GetInstance()
     {
         static KNetworkTask task;
         return task;
@@ -70,7 +70,7 @@ class KNetworkTask final
   private:
     KNetworkTask() = default;
 
-    static void networkTaskFun(void *arg);
+    static void NetworkTaskFun(void *arg);
 
     static constexpr std::uint32_t kStackBytes = 4096;
     static constexpr UBaseType_t kPriority = 5;
@@ -81,10 +81,10 @@ class KNetworkTask final
     // 하나의 Network Task가 재사용하는 송신 버퍼로, Task 스택에 큰 배열을 만들지 않습니다.
     static std::array<std::uint8_t, FramePacket::kMaxDatagramBytes> txBuffer;
     // messageId는 메시지 규격 확정 전까지 0입니다. 기본 호출은 첫 조각을 구성합니다.
-    static esp_err_t constructPacket(const struct Frame &frame, struct FramePacket &outPacket,
+    static esp_err_t ConstructPacket(const struct Frame &frame, struct FramePacket &outPacket,
                                      std::uint8_t chunkIndex = 0) noexcept;
-    static esp_err_t serializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
+    static esp_err_t SerializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
                                      std::size_t &outSize) noexcept;
-    static esp_err_t sendFrame(KNetworkManager &manager, const Frame &frame) noexcept;
+    static esp_err_t SendFrame(KNetworkManager &manager, const Frame &frame) noexcept;
 };
 } // namespace KDrone

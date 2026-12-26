@@ -12,13 +12,13 @@ class KApp final
     KApp(const KApp &) = delete;
     KApp &operator=(const KApp &) = delete;
 
-    esp_err_t init();
-    esp_err_t start();
-    esp_err_t end();
-    bool shouldStop() const noexcept;
+    esp_err_t Init();
+    esp_err_t Start();
+    esp_err_t End();
+    bool ShouldStop() const noexcept;
 
   private:
-    esp_err_t initializeTokayPower();
+    esp_err_t InitializeTokayPower();
 
     KCameraTask &cameraTask;
     KNetworkTask &networkTask;

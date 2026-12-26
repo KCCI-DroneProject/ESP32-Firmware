@@ -21,9 +21,9 @@ std::atomic<bool> KNetworkTask::isStopRequested{false};
 FrameQueues KNetworkTask::frameQueues{};
 std::array<std::uint8_t, FramePacket::kMaxDatagramBytes> KNetworkTask::txBuffer{};
 
-esp_err_t KNetworkTask::start(const FrameQueues &queues)
+esp_err_t KNetworkTask::Start(const FrameQueues &queues)
 {
-    if (!KNetworkManager::GetInstance().isUDPReady())
+    if (!KNetworkManager::GetInstance().IsUDPReady())
         return ESP_ERR_INVALID_STATE;
     if (queues.readyFrames == nullptr || queues.returnedFrames == nullptr)
     {
@@ -37,7 +37,7 @@ esp_err_t KNetworkTask::start(const FrameQueues &queues)
     isStopRequested.store(false);
     frameQueues = queues;
     const BaseType_t result =
-        xTaskCreatePinnedToCore(networkTaskFun, "network task", kStackBytes, nullptr, kPriority, nullptr, kCoreId);
+        xTaskCreatePinnedToCore(NetworkTaskFun, "network task", kStackBytes, nullptr, kPriority, nullptr, kCoreId);
     if (result != pdPASS)
     {
         isStarted.store(false);
@@ -48,9 +48,9 @@ esp_err_t KNetworkTask::start(const FrameQueues &queues)
     return ESP_OK;
 }
 
-void KNetworkTask::end() noexcept { isStopRequested.store(true); }
+void KNetworkTask::End() noexcept { isStopRequested.store(true); }
 
-esp_err_t KNetworkTask::constructPacket(const struct Frame &frame, struct FramePacket &outPacket,
+esp_err_t KNetworkTask::ConstructPacket(const struct Frame &frame, struct FramePacket &outPacket,
                                         std::uint8_t chunkIndex) noexcept
 {
     outPacket = {};
@@ -88,7 +88,7 @@ esp_err_t KNetworkTask::constructPacket(const struct Frame &frame, struct FrameP
     return ESP_OK;
 }
 
-esp_err_t KNetworkTask::serializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
+esp_err_t KNetworkTask::SerializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
                                         std::size_t &outSize) noexcept
 {
     outSize = 0;
@@ -131,10 +131,10 @@ esp_err_t KNetworkTask::serializePacket(const FramePacket &packet, std::uint8_t 
     return ESP_OK;
 }
 
-esp_err_t KNetworkTask::sendFrame(KNetworkManager &manager, const Frame &frame) noexcept
+esp_err_t KNetworkTask::SendFrame(KNetworkManager &manager, const Frame &frame) noexcept
 {
     FramePacket packet{};
-    esp_err_t result = constructPacket(frame, packet);
+    esp_err_t result = ConstructPacket(frame, packet);
     if (result != ESP_OK)
     {
         return result;
@@ -142,20 +142,20 @@ esp_err_t KNetworkTask::sendFrame(KNetworkManager &manager, const Frame &frame) 
     const std::uint8_t chunkCount = packet.header.chunkCount;
     for (std::uint8_t index = 0; index < chunkCount; ++index)
     {
-        if (isStopRequested.load() || !manager.isUDPReady())
+        if (isStopRequested.load() || !manager.IsUDPReady())
         {
             return ESP_ERR_INVALID_STATE;
         }
         if (index != 0)
         {
-            result = constructPacket(frame, packet, index);
+            result = ConstructPacket(frame, packet, index);
             if (result != ESP_OK)
             {
                 return result;
             }
         }
         std::size_t packetSize = 0;
-        result = serializePacket(packet, txBuffer.data(), txBuffer.size(), packetSize);
+        result = SerializePacket(packet, txBuffer.data(), txBuffer.size(), packetSize);
         if (result != ESP_OK)
         {
             return result;
@@ -172,17 +172,17 @@ esp_err_t KNetworkTask::sendFrame(KNetworkManager &manager, const Frame &frame) 
     return ESP_OK;
 }
 
-esp_err_t KNetworkTask::initNetwork()
+esp_err_t KNetworkTask::InitNetwork()
 {
     if (isStarted.load())
         return ESP_ERR_INVALID_STATE;
     auto &manager = KNetworkManager::GetInstance();
-    // Init 내부에서 기존 SSID/password로 setWIFIConfig를 호출합니다.
+    // Init 내부에서 기존 SSID/password로 SetWIFIConfig를 호출합니다.
     esp_err_t result = manager.Init();
     if (result == ESP_OK)
         result = manager.WIFIConnect();
     const TickType_t startedAt = xTaskGetTickCount();
-    while (result == ESP_OK && !manager.isIPReady())
+    while (result == ESP_OK && !manager.IsIPReady())
     {
         if (xTaskGetTickCount() - startedAt >= pdMS_TO_TICKS(15000))
         {
@@ -194,11 +194,11 @@ esp_err_t KNetworkTask::initNetwork()
     if (result == ESP_OK)
         result = manager.UDPInit(kUDPServerIp, kUDPServerPort);
     if (result != ESP_OK)
-        deInitNetwork();
+        DeinitNetwork();
     return result;
 }
 
-esp_err_t KNetworkTask::deInitNetwork()
+esp_err_t KNetworkTask::DeinitNetwork()
 {
     if (isStarted.load())
         return ESP_ERR_INVALID_STATE;
@@ -208,26 +208,26 @@ esp_err_t KNetworkTask::deInitNetwork()
     return udpResult != ESP_OK ? udpResult : wifiResult;
 }
 
-bool KNetworkTask::checkIsStarted() noexcept { return isStarted.load(); }
-bool KNetworkTask::checkStopRequested() noexcept { return isStopRequested.load(); }
+bool KNetworkTask::CheckIsStarted() noexcept { return isStarted.load(); }
+bool KNetworkTask::CheckStopRequested() noexcept { return isStopRequested.load(); }
 
-void KNetworkTask::networkTaskFun(void *arg)
+void KNetworkTask::NetworkTaskFun(void *arg)
 {
     (void)arg;
     auto &manager = KNetworkManager::GetInstance();
-    auto &cameraTask = KCameraTask::getInstance();
+    auto &cameraTask = KCameraTask::GetInstance();
     TickType_t lastUDPAttempt = xTaskGetTickCount();
     KLOG_INFO("network task started on core=%d", static_cast<int>(xPortGetCoreID()));
     // 종료 요청 후에도 카메라가 모든 프레임을 회수할 때까지 반환 Queue를 처리합니다.
-    while (!isStopRequested.load() || cameraTask.checkIsStarted())
+    while (!isStopRequested.load() || cameraTask.CheckIsStarted())
     {
         // 프레임이 도착하면 송신과 버퍼 반환을 먼저 처리합니다.
         Frame frame{};
         if (xQueueReceive(frameQueues.readyFrames, &frame, pdMS_TO_TICKS(100)) == pdTRUE)
         {
-            if (!isStopRequested.load() && manager.isUDPReady())
+            if (!isStopRequested.load() && manager.IsUDPReady())
             {
-                const auto result = sendFrame(manager, frame);
+                const auto result = SendFrame(manager, frame);
                 if (result != ESP_OK)
                     KLOG_WARN("dropping frame id=%" PRIu32 ": %s", frame.metadata.frameId,
                               esp_err_to_name(result));
@@ -235,24 +235,24 @@ void KNetworkTask::networkTaskFun(void *arg)
             xQueueSend(frameQueues.returnedFrames, &frame, portMAX_DELAY);
         }
         // 수신 시간 초과 시에도 네트워크 복구와 카메라 대기 상태를 갱신합니다.
-        if (!isStopRequested.load() && !manager.isUDPReady())
+        if (!isStopRequested.load() && !manager.IsUDPReady())
         {
             // 카메라의 네트워크 준비 비트(BIT0)를 해제하여 새 프레임 획득을 멈추도록 요청합니다.
             // Camera Task는 송신 중이던 버퍼를 모두 회수한 뒤 xEventGroupWaitBits에서
             // Blocked 상태로 대기합니다. ESP32 전체의 Light-sleep 진입을 의미하지 않습니다.
-            cameraTask.setNetworkReady(false);
+            cameraTask.SetNetworkReady(false);
             const auto now = xTaskGetTickCount();
             if (now - lastUDPAttempt >= pdMS_TO_TICKS(1000))
             {
                 lastUDPAttempt = now;
                 manager.UDPDeinit();
-                if (manager.isIPReady())
+                if (manager.IsIPReady())
                     manager.UDPInit(kUDPServerIp, kUDPServerPort);
             }
         }
         // UDP가 준비되면 BIT0를 설정하여 대기 중인 Camera Task가 촬영을 재개하게 합니다.
         // UDP 미준비 또는 종료 요청 상태에서는 BIT0를 해제하여 촬영을 대기시킵니다.
-        cameraTask.setNetworkReady(!isStopRequested.load() && manager.isUDPReady());
+        cameraTask.SetNetworkReady(!isStopRequested.load() && manager.IsUDPReady());
     }
     isStarted.store(false);
     vTaskDelete(nullptr);

@@ -25,13 +25,13 @@ KNetworkManager::~KNetworkManager()
     }
 }
 
-bool KNetworkManager::isWIFIConnected() const noexcept { return this->wifiConnected.load(); }
+bool KNetworkManager::IsWIFIConnected() const noexcept { return this->wifiConnected.load(); }
 
-bool KNetworkManager::isIPReady() const noexcept { return this->wifiConnected.load() && this->ipReady.load(); }
+bool KNetworkManager::IsIPReady() const noexcept { return this->wifiConnected.load() && this->ipReady.load(); }
 
-bool KNetworkManager::isUDPReady() const noexcept
+bool KNetworkManager::IsUDPReady() const noexcept
 {
-    return this->isIPReady() && this->udpSocket >= 0;
+    return this->IsIPReady() && this->udpSocket >= 0;
 }
 
 esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPort) noexcept
@@ -48,7 +48,7 @@ esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPor
     {
         return ESP_ERR_INVALID_ARG;
     }
-    if (!this->isIPReady() || this->udpSocket >= 0)
+    if (!this->IsIPReady() || this->udpSocket >= 0)
     {
         return ESP_ERR_INVALID_STATE;
     }
@@ -69,7 +69,7 @@ esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPor
         close(descriptor);
         return ESP_FAIL;
     }
-    if (!this->isIPReady())
+    if (!this->IsIPReady())
     {
         close(descriptor);
         return ESP_ERR_INVALID_STATE;
@@ -91,7 +91,7 @@ esp_err_t KNetworkManager::Send(const std::uint8_t *data, std::size_t size) noex
     {
         return ESP_ERR_INVALID_SIZE;
     }
-    if (!this->isUDPReady())
+    if (!this->IsUDPReady())
     {
         return ESP_ERR_INVALID_STATE;
     }
@@ -128,7 +128,7 @@ esp_err_t KNetworkManager::UDPDeinit() noexcept
     return ESP_OK;
 }
 
-void KNetworkManager::handleWIFIEvent(esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept
+void KNetworkManager::HandleWIFIEvent(esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept
 {
     if (eventBase == IP_EVENT)
     {
@@ -181,13 +181,13 @@ void KNetworkManager::handleWIFIEvent(esp_event_base_t eventBase, std::int32_t e
     }
 }
 
-esp_err_t KNetworkManager::setInitWIFIConfig() noexcept
+esp_err_t KNetworkManager::SetInitWIFIConfig() noexcept
 {
     this->InitWIFIConfig = WIFI_INIT_CONFIG_DEFAULT();
     return ESP_OK;
 }
 
-esp_err_t KNetworkManager::setWIFIConfig(const char ssid[], const char pwd[]) noexcept
+esp_err_t KNetworkManager::SetWIFIConfig(const char ssid[], const char pwd[]) noexcept
 {
     strncpy((char *)this->wifiConfig.sta.ssid, ssid, sizeof(this->wifiConfig.sta.ssid) - 1);
     this->wifiConfig.sta.ssid[sizeof(this->wifiConfig.sta.ssid) - 1] = '\0';
@@ -243,7 +243,7 @@ esp_err_t KNetworkManager::Init() noexcept
         return ESP_ERR_NO_MEM;
     }
     // wifi driver 초기화
-    result = setInitWIFIConfig();
+    result = SetInitWIFIConfig();
     if (result != ESP_OK)
     {
         return failInitialization(result);
@@ -257,7 +257,7 @@ esp_err_t KNetworkManager::Init() noexcept
 
     const esp_event_handler_t eventHandler = [](void *arg, esp_event_base_t eventBase, std::int32_t eventId,
                                                 void *eventData)
-    { static_cast<KNetworkManager *>(arg)->handleWIFIEvent(eventBase, eventId, eventData); };
+    { static_cast<KNetworkManager *>(arg)->HandleWIFIEvent(eventBase, eventId, eventData); };
 
     // 드라이버를 시작하기 전에 콜백을 등록하여 초기 이벤트도 처리합니다.
     result = esp_event_handler_instance_register(WIFI_EVENT, WIFI_EVENT_STA_CONNECTED, eventHandler, this,
@@ -291,7 +291,7 @@ esp_err_t KNetworkManager::Init() noexcept
     {
         return failInitialization(result);
     }
-    result = setWIFIConfig(WIFI_SSID, WIFI_PASSWORD);
+    result = SetWIFIConfig(WIFI_SSID, WIFI_PASSWORD);
     if (result != ESP_OK)
     {
         return failInitialization(result);

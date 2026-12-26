@@ -23,7 +23,7 @@ struct FrameMetadata
 
 struct Frame
 {
-    // releaseFrame(frame) 이후에는 data와 bufferHandle을 사용할 수 없습니다.
+    // ReleaseFrame(frame) 이후에는 data와 bufferHandle을 사용할 수 없습니다.
     const std::uint8_t *data = nullptr;
     FrameMetadata metadata{};
     // Network Task는 이 핸들을 수정하거나 드라이버에 직접 반환하지 않습니다.
@@ -39,21 +39,21 @@ class KCameraManager final : public KSingleton<KCameraManager>
   public:
     esp_err_t Init() override;
     esp_err_t Deinit() override;
-    esp_err_t acquireFrame(Frame &outFrame);
-    esp_err_t releaseFrame(Frame &frame) noexcept;
-    esp_err_t initializeNightVision();
-    void sampleAmbientLight();
-    void stopNightVision();
-    bool checkIsInitialized() const noexcept;
-    bool hasAcquiredFrame() const noexcept;
-    bool canAcquireFrame() const noexcept;
+    esp_err_t AcquireFrame(Frame &outFrame);
+    esp_err_t ReleaseFrame(Frame &frame) noexcept;
+    esp_err_t InitializeNightVision();
+    void SampleAmbientLight();
+    void StopNightVision();
+    bool CheckIsInitialized() const noexcept;
+    bool HasAcquiredFrame() const noexcept;
+    bool CanAcquireFrame() const noexcept;
 
   private:
     K_DECLARE_SINGLETON(KCameraManager);
 
-    esp_err_t validateConfig(const camera_config_t &config) const;
-    esp_err_t validateFrame(const camera_fb_t &frame) const;
-    FrameMetadata createMetadata(const camera_fb_t &frame, std::uint32_t frameId, std::int64_t acquiredAtUs) const;
+    esp_err_t ValidateConfig(const camera_config_t &config) const;
+    esp_err_t ValidateFrame(const camera_fb_t &frame) const;
+    FrameMetadata CreateMetadata(const camera_fb_t &frame, std::uint32_t frameId, std::int64_t acquiredAtUs) const;
 
   private:
     KLightSensor lightSensor;

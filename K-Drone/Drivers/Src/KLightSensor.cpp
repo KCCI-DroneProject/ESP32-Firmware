@@ -3,7 +3,7 @@
 
 namespace
 {
-float visibleLux(uint16_t ch0, uint16_t ch1)
+float VisibleLux(uint16_t ch0, uint16_t ch1)
 {
     if (ch0 + ch1 == 0)
         return 0;
@@ -20,7 +20,7 @@ float visibleLux(uint16_t ch0, uint16_t ch1)
 }
 namespace KDrone
 {
-esp_err_t KLightSensor::initialize()
+esp_err_t KLightSensor::Initialize()
 {
     if (lightSensor)
         return ESP_ERR_INVALID_STATE;
@@ -47,11 +47,11 @@ esp_err_t KLightSensor::initialize()
     if (result == ESP_OK)
         result = i2c_master_transmit(lightSensor, active, sizeof(active), 20);
     if (result != ESP_OK)
-        deinitialize();
+        Deinitialize();
     return result;
 }
 
-esp_err_t KLightSensor::readLux(float &lux)
+esp_err_t KLightSensor::ReadLux(float &lux)
 {
     if (!lightSensor)
         return ESP_ERR_INVALID_STATE;
@@ -70,11 +70,11 @@ esp_err_t KLightSensor::readLux(float &lux)
     {
         return result;
     }
-    lux = visibleLux(data[2] | (data[3] << 8), data[0] | (data[1] << 8));
+    lux = VisibleLux(data[2] | (data[3] << 8), data[0] | (data[1] << 8));
     return ESP_OK;
 }
 
-void KLightSensor::deinitialize()
+void KLightSensor::Deinitialize()
 {
     if (!lightSensor)
         return;

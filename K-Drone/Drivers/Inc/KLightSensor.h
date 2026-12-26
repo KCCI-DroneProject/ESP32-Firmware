@@ -11,9 +11,9 @@ class KLightSensor final
     KLightSensor() = default;
     KLightSensor(const KLightSensor &) = delete;
     KLightSensor &operator=(const KLightSensor &) = delete;
-    esp_err_t initialize();
-    esp_err_t readLux(float &lux);
-    void deinitialize();
+    esp_err_t Initialize();
+    esp_err_t ReadLux(float &lux);
+    void Deinitialize();
 
   private:
     i2c_master_dev_handle_t lightSensor = nullptr;

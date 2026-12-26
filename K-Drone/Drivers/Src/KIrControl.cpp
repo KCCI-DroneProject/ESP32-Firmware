@@ -8,7 +8,7 @@ constexpr gpio_num_t kIrLed = GPIO_NUM_46;
 }
 namespace KDrone
 {
-esp_err_t KIrControl::initialize()
+esp_err_t KIrControl::Initialize()
 {
     gpio_config_t pins{};
     pins.mode = GPIO_MODE_OUTPUT;
@@ -17,10 +17,10 @@ esp_err_t KIrControl::initialize()
     if (result != ESP_OK)
         return result;
     initialized = true;
-    return setNightMode(false);
+    return SetNightMode(false);
 }
 
-esp_err_t KIrControl::setNightMode(bool night)
+esp_err_t KIrControl::SetNightMode(bool night)
 {
     if (!initialized)
         return ESP_ERR_INVALID_STATE;
@@ -42,10 +42,10 @@ esp_err_t KIrControl::setNightMode(bool night)
     return result;
 }
 
-void KIrControl::deinitialize()
+void KIrControl::Deinitialize()
 {
     if (initialized)
-        setNightMode(false);
+        SetNightMode(false);
     initialized = false;
 }
 }
