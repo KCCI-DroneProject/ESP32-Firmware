@@ -18,8 +18,13 @@ esp_err_t KApp::InitializeTokayPower()
     config.pull_up_en = GPIO_PULLUP_DISABLE;
     config.pull_down_en = GPIO_PULLDOWN_DISABLE;
     config.intr_type = GPIO_INTR_DISABLE;
-    const auto result = gpio_set_level(K_POWER_ENABLE_PIN, 1);
-    return result == ESP_OK ? gpio_config(&config) : result;
+    esp_err_t result = gpio_set_level(K_POWER_ENABLE_PIN, 1);
+    if (result == ESP_OK)
+    {
+        result = gpio_config(&config);
+    }
+    // 업로드나 디버거가 칩을 리셋해도 보드 전원이 꺼지지 않도록 핀 상태를 고정한다.
+    return result == ESP_OK ? gpio_hold_en(K_POWER_ENABLE_PIN) : result;
 }
 
 esp_err_t KApp::Init()
