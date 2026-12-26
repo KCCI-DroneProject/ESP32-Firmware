@@ -4,6 +4,7 @@
 
 #include "KCameraManager.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
 #include "freertos/queue.h"
 
 namespace KDrone
@@ -13,9 +14,15 @@ constexpr UBaseType_t kFrameQueueLength = 1;
 constexpr UBaseType_t kReturnedFrameQueueLength = kCameraFrameBufferCount;
 static_assert(std::is_trivially_copyable<Frame>::value, "Frame must support FreeRTOS Queue byte copying");
 
+// captureEvents의 비트. 네트워크가 준비된 동안에만 촬영한다.
+constexpr EventBits_t NETWORK_READY_BIT = BIT0;
+constexpr EventBits_t CAPTURE_STOP_BIT = BIT1;
+
+// KApp이 만들고 해제한다. Task는 서로를 모르고 이 핸들로만 프레임과 신호를 주고받는다.
 struct FrameQueues
 {
     QueueHandle_t readyFrames = nullptr;
     QueueHandle_t returnedFrames = nullptr;
+    EventGroupHandle_t captureEvents = nullptr;
 };
 } // namespace KDrone

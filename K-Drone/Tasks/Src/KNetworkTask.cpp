@@ -1,5 +1,4 @@
 #include "KNetworkTask.h"
-#include "KCameraTask.h"
 #include "KNetworkManager.h"
 
 #include "KLogger.h"
@@ -16,16 +15,11 @@ constexpr std::uint16_t kUDPServerPort = 9900;
 
 namespace KDrone
 {
-std::atomic<bool> KNetworkTask::isStarted{false};
-std::atomic<bool> KNetworkTask::isStopRequested{false};
-FrameQueues KNetworkTask::frameQueues{};
-std::array<std::uint8_t, FramePacket::kMaxDatagramBytes> KNetworkTask::txBuffer{};
-
 esp_err_t KNetworkTask::Start(const FrameQueues &queues)
 {
     if (!KNetworkManager::GetInstance().IsUDPReady())
         return ESP_ERR_INVALID_STATE;
-    if (queues.readyFrames == nullptr || queues.returnedFrames == nullptr)
+    if (queues.readyFrames == nullptr || queues.returnedFrames == nullptr || queues.captureEvents == nullptr)
     {
         return ESP_ERR_INVALID_ARG;
     }
@@ -37,7 +31,7 @@ esp_err_t KNetworkTask::Start(const FrameQueues &queues)
     isStopRequested.store(false);
     frameQueues = queues;
     const BaseType_t result =
-        xTaskCreatePinnedToCore(NetworkTaskFun, "network task", kStackBytes, nullptr, kPriority, nullptr, kCoreId);
+        xTaskCreatePinnedToCore(NetworkTaskFun, "network task", kStackBytes, this, kPriority, nullptr, kCoreId);
     if (result != pdPASS)
     {
         isStarted.store(false);
@@ -208,18 +202,24 @@ esp_err_t KNetworkTask::DeinitNetwork()
     return udpResult != ESP_OK ? udpResult : wifiResult;
 }
 
-bool KNetworkTask::CheckIsStarted() noexcept { return isStarted.load(); }
-bool KNetworkTask::CheckStopRequested() noexcept { return isStopRequested.load(); }
+bool KNetworkTask::CheckIsStarted() const noexcept { return isStarted.load(); }
+bool KNetworkTask::CheckStopRequested() const noexcept { return isStopRequested.load(); }
 
 void KNetworkTask::NetworkTaskFun(void *arg)
 {
-    (void)arg;
+    KNetworkTask &task = *static_cast<KNetworkTask *>(arg);
+    task.Run();
+    task.isStarted.store(false);
+    vTaskDelete(nullptr);
+}
+
+void KNetworkTask::Run()
+{
     auto &manager = KNetworkManager::GetInstance();
-    auto &cameraTask = KCameraTask::GetInstance();
     TickType_t lastUDPAttempt = xTaskGetTickCount();
     KLOG_INFO("network task started on core=%d", static_cast<int>(xPortGetCoreID()));
-    // 종료 요청 후에도 카메라가 모든 프레임을 회수할 때까지 반환 Queue를 처리합니다.
-    while (!isStopRequested.load() || cameraTask.CheckIsStarted())
+    // 카메라가 모든 프레임을 회수한 뒤에 종료를 요청해야 합니다. (순서는 KApp::Deinit이 보장)
+    while (!isStopRequested.load())
     {
         // 프레임이 도착하면 송신과 버퍼 반환을 먼저 처리합니다.
         Frame frame{};
@@ -237,10 +237,10 @@ void KNetworkTask::NetworkTaskFun(void *arg)
         // 수신 시간 초과 시에도 네트워크 복구와 카메라 대기 상태를 갱신합니다.
         if (!isStopRequested.load() && !manager.IsUDPReady())
         {
-            // 카메라의 네트워크 준비 비트(BIT0)를 해제하여 새 프레임 획득을 멈추도록 요청합니다.
+            // 카메라의 네트워크 준비 비트(NETWORK_READY_BIT)를 해제하여 새 프레임 획득을 멈추도록 요청합니다.
             // Camera Task는 송신 중이던 버퍼를 모두 회수한 뒤 xEventGroupWaitBits에서
             // Blocked 상태로 대기합니다. ESP32 전체의 Light-sleep 진입을 의미하지 않습니다.
-            cameraTask.SetNetworkReady(false);
+            xEventGroupClearBits(frameQueues.captureEvents, NETWORK_READY_BIT);
             const auto now = xTaskGetTickCount();
             if (now - lastUDPAttempt >= pdMS_TO_TICKS(1000))
             {
@@ -250,11 +250,12 @@ void KNetworkTask::NetworkTaskFun(void *arg)
                     manager.UDPInit(kUDPServerIp, kUDPServerPort);
             }
         }
-        // UDP가 준비되면 BIT0를 설정하여 대기 중인 Camera Task가 촬영을 재개하게 합니다.
-        // UDP 미준비 또는 종료 요청 상태에서는 BIT0를 해제하여 촬영을 대기시킵니다.
-        cameraTask.SetNetworkReady(!isStopRequested.load() && manager.IsUDPReady());
+        // UDP가 준비되면 NETWORK_READY_BIT를 설정하여 대기 중인 Camera Task가 촬영을 재개하게 합니다.
+        // UDP 미준비 또는 종료 요청 상태에서는 해제하여 촬영을 대기시킵니다.
+        if (!isStopRequested.load() && manager.IsUDPReady())
+            xEventGroupSetBits(frameQueues.captureEvents, NETWORK_READY_BIT);
+        else
+            xEventGroupClearBits(frameQueues.captureEvents, NETWORK_READY_BIT);
     }
-    isStarted.store(false);
-    vTaskDelete(nullptr);
 }
 } // namespace KDrone

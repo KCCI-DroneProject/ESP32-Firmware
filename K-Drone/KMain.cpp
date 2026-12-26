@@ -10,6 +10,7 @@ extern "C" void app_main(void)
         esp_log_level_set("*", ESP_LOG_DEBUG);
     KLOG_INFO("K-Drone ESP32 v%s (%s)", KDrone::K_ESP_VERSION, KDrone::K_DEBUG ? "debug" : "release");
 
+    // 송신 버퍼까지 들고 있어 메인 태스크 스택에 두기에는 크다.
     static KDrone::KApp app;
     esp_err_t result = app.Init();
     if (result != ESP_OK)

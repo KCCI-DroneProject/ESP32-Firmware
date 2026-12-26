@@ -1,7 +1,6 @@
 #pragma once
 #include "KFrameQueues.h"
 #include <atomic>
-#include "freertos/event_groups.h"
 namespace KDrone
 {
 constexpr const uint32_t kStackBytes = 4096;
@@ -19,16 +18,10 @@ class KCameraTask final
 
     esp_err_t InitCamera();
     esp_err_t DeinitCamera();
-    static esp_err_t Start(const FrameQueues &queues);
+    esp_err_t Start(const FrameQueues &queues);
     void RequestStop() noexcept;
-    void SetNetworkReady(bool ready) noexcept;
     bool CheckIsRunning() const noexcept;
     bool CheckIsStarted() const noexcept;
-    static KCameraTask &GetInstance()
-    {
-        static KCameraTask task;
-        return task;
-    }
 
   private:
     static constexpr BaseType_t kCoreId = 1;
@@ -38,18 +31,11 @@ class KCameraTask final
     bool ProcessFrame(Frame &frame) noexcept;
 
   private:
-    EventGroupHandle_t captureEvents = nullptr;
     FrameQueues frameQueues{};
     std::atomic<bool> lightSampleDue{false};
     std::atomic<bool> isStarted{false};
     std::atomic<bool> isRunning{false};
     std::atomic<bool> isStopRequested{false};
 };
-
-typedef struct argType_t
-{
-    KCameraTask task;
-    camera_config_t config;
-} argType;
 
 } // namespace KDrone

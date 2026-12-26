@@ -23,7 +23,7 @@
 
 ### 계층 규칙
 - 의존 방향은 App → Tasks → Managers → Drivers다. 아래 계층은 위 계층을 모르게 작성한다.
-- Task끼리 직접 참조하지 않는다. 데이터와 신호는 `KApp`이 만든 큐·이벤트 그룹으로 주고받는다. (기존 `KNetworkTask` → `KCameraTask` 참조는 정리 대상이다)
+- Task끼리 직접 참조하지 않는다. 데이터와 신호는 `KApp`이 만든 큐·이벤트 그룹으로 주고받는다.
 - 싱글턴은 Manager에만 쓴다. `KSingleton<T>`를 public 상속하고 private 영역에 `K_DECLARE_SINGLETON(클래스명);`을 선언한 뒤 `Init()`, `Deinit()`, 소멸자를 구현한다.
 
 ### 이름 규칙

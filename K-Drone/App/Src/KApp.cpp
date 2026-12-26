@@ -4,11 +4,6 @@
 
 namespace KDrone
 {
-KApp::KApp()
-    : cameraTask(KCameraTask::GetInstance()), networkTask(KNetworkTask::GetInstance())
-{
-}
-
 esp_err_t KApp::InitializeTokayPower()
 {
     constexpr gpio_num_t powerEnablePin = GPIO_NUM_14;
@@ -24,7 +19,7 @@ esp_err_t KApp::InitializeTokayPower()
 
 esp_err_t KApp::Init()
 {
-    if (frameQueues.readyFrames || frameQueues.returnedFrames)
+    if (frameQueues.readyFrames || frameQueues.returnedFrames || frameQueues.captureEvents)
         return ESP_ERR_INVALID_STATE;
     auto result = InitializeTokayPower();
     if (result != ESP_OK)
@@ -32,7 +27,8 @@ esp_err_t KApp::Init()
 
     frameQueues.readyFrames = xQueueCreate(kFrameQueueLength, sizeof(Frame));
     frameQueues.returnedFrames = xQueueCreate(kReturnedFrameQueueLength, sizeof(Frame));
-    if (!frameQueues.readyFrames || !frameQueues.returnedFrames)
+    frameQueues.captureEvents = xEventGroupCreate();
+    if (!frameQueues.readyFrames || !frameQueues.returnedFrames || !frameQueues.captureEvents)
     {
         Deinit();
         return ESP_ERR_NO_MEM;
@@ -63,7 +59,6 @@ esp_err_t KApp::Run()
         result = cameraTask.Start(frameQueues);
     if (result != ESP_OK)
         return result;
-    cameraTask.SetNetworkReady(true);
 
     while (!networkTask.CheckStopRequested() && networkTask.CheckIsStarted() && cameraTask.CheckIsStarted())
         vTaskDelay(pdMS_TO_TICKS(100));
@@ -72,10 +67,12 @@ esp_err_t KApp::Run()
 
 esp_err_t KApp::Deinit()
 {
+    // 카메라가 모든 버퍼를 돌려받을 때까지 Network Task가 반환을 처리해야 하므로 카메라부터 멈춥니다.
     cameraTask.RequestStop();
+    while (cameraTask.CheckIsStarted())
+        vTaskDelay(pdMS_TO_TICKS(100));
     networkTask.End();
-    // 카메라가 모든 버퍼를 돌려받을 때까지 Network Task의 반환 처리를 유지합니다.
-    while (cameraTask.CheckIsStarted() || networkTask.CheckIsStarted())
+    while (networkTask.CheckIsStarted())
         vTaskDelay(pdMS_TO_TICKS(100));
 
     esp_err_t result = ESP_OK;
@@ -97,6 +94,8 @@ esp_err_t KApp::Deinit()
         vQueueDelete(frameQueues.readyFrames);
     if (frameQueues.returnedFrames)
         vQueueDelete(frameQueues.returnedFrames);
+    if (frameQueues.captureEvents)
+        vEventGroupDelete(frameQueues.captureEvents);
     frameQueues = {};
     return result;
 }

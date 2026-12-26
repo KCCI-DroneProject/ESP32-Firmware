@@ -11,40 +11,31 @@ using namespace KDrone;
 
 esp_err_t KCameraTask::Start(const FrameQueues &queues)
 {
-    if (queues.readyFrames == nullptr || queues.returnedFrames == nullptr)
+    if (queues.readyFrames == nullptr || queues.returnedFrames == nullptr || queues.captureEvents == nullptr)
     {
         return ESP_ERR_INVALID_ARG;
     }
-    KCameraTask &task = KCameraTask::GetInstance();
-
-    if (task.isStarted.exchange(true))
+    if (isStarted.exchange(true))
     {
         return ESP_ERR_INVALID_STATE;
     }
-    if (!task.captureEvents)
-        task.captureEvents = xEventGroupCreate();
-    if (!task.captureEvents)
-    {
-        task.isStarted.store(false);
-        return ESP_ERR_NO_MEM;
-    }
-    xEventGroupClearBits(task.captureEvents, BIT0 | BIT1);
-    task.isRunning.store(false);
-    task.isStopRequested.store(false);
-    task.frameQueues = queues;
+    xEventGroupClearBits(queues.captureEvents, CAPTURE_STOP_BIT);
+    isRunning.store(false);
+    isStopRequested.store(false);
+    frameQueues = queues;
     if (!KCameraManager::GetInstance().CheckIsInitialized())
     {
-        task.isStarted.store(false);
+        isStarted.store(false);
         return ESP_ERR_INVALID_STATE;
     }
 
     const BaseType_t result =
-        xTaskCreatePinnedToCore(TaskEntry, "camera task", kStackBytes, &task, kPriority, nullptr, kCoreId);
+        xTaskCreatePinnedToCore(TaskEntry, "camera task", kStackBytes, this, kPriority, nullptr, kCoreId);
     if (result != pdPASS)
     {
         KLOG_ERROR("failed to create camera task");
-        task.isStarted.store(false);
-        task.isRunning.store(false);
+        isStarted.store(false);
+        isRunning.store(false);
         return ESP_ERR_NO_MEM;
     }
 
@@ -54,18 +45,9 @@ esp_err_t KCameraTask::Start(const FrameQueues &queues)
 void KCameraTask::RequestStop() noexcept
 {
     isStopRequested.store(true);
-    if (captureEvents)
-        xEventGroupSetBits(captureEvents, BIT1);
-}
-
-void KCameraTask::SetNetworkReady(bool ready) noexcept
-{
-    if (!captureEvents)
-        return;
-    if (ready)
-        xEventGroupSetBits(captureEvents, BIT0);
-    else
-        xEventGroupClearBits(captureEvents, BIT0);
+    // 시작하지 않았거나 이미 끝났으면 핸들이 해제됐을 수 있다.
+    if (isStarted.load())
+        xEventGroupSetBits(frameQueues.captureEvents, CAPTURE_STOP_BIT);
 }
 
 bool KCameraTask::CheckIsRunning() const noexcept { return this->isRunning.load(); }
@@ -105,7 +87,7 @@ void KCameraTask::Run()
     if (lightResult == ESP_OK)
     {
         lightSampleDue.store(false);
-        // The timer only signals the singleton. I2C and filter changes run between frames.
+        // The timer only signals this task. I2C and filter changes run between frames.
         lightTimer =
             xTimerCreate("light", pdMS_TO_TICKS(500), pdTRUE, this, [](TimerHandle_t timer)
                          { static_cast<KCameraTask *>(pvTimerGetTimerID(timer))->lightSampleDue.store(true); });
@@ -157,7 +139,7 @@ void KCameraTask::Run()
         {
             break;
         }
-        if (!(xEventGroupGetBits(captureEvents) & BIT0))
+        if (!(xEventGroupGetBits(frameQueues.captureEvents) & NETWORK_READY_BIT))
         {
             // 송신 중인 버퍼를 모두 회수한 뒤 재연결 또는 종료 알림까지 Blocked 상태로 대기합니다.
             if (manager.HasAcquiredFrame())
@@ -166,7 +148,8 @@ void KCameraTask::Run()
                     releaseReturnedFrame(returnedFrame);
             }
             else
-                xEventGroupWaitBits(captureEvents, BIT0 | BIT1, pdFALSE, pdFALSE, portMAX_DELAY);
+                xEventGroupWaitBits(frameQueues.captureEvents, NETWORK_READY_BIT | CAPTURE_STOP_BIT, pdFALSE, pdFALSE,
+                                    portMAX_DELAY);
             continue;
         }
         if (!manager.CanAcquireFrame())
