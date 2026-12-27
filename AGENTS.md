@@ -54,7 +54,7 @@
 - 매크로 함수를 만들지 않는다. `inline`(또는 `constexpr`) 함수를 쓴다. 상수도 매크로보다 `const` / `constexpr`을 우선한다.
 - `typedef struct`를 쓰지 않는다. `struct KPoint { ... };`로 선언한다.
 - `auto`를 남발하지 않는다. 누가 봐도 타입을 추적할 수 있을 때(범위 기반 for, `make_unique` 결과, 반복자 등)만 쓴다.
-- Wi-Fi 비밀번호 같은 접속 정보를 코드에 새로 쓰지 않는다. (기존 `KNetManager.cpp`의 값은 정리 대상이다)
+- Wi-Fi 비밀번호 같은 접속 정보를 코드에 새로 쓰지 않는다. (기존 `KNetworkManager.cpp`의 값은 정리 대상이다)
 
 ### 하면 좋은 것
 - 값이 변하지 않는 변수와 매개변수, 멤버를 바꾸지 않는 멤버 함수에는 `const`를 붙인다.

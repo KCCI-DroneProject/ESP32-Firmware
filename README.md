@@ -18,9 +18,9 @@
 K-Drone/
 ├── KMain.cpp     # ESP-IDF 진입점(app_main). KApp만 실행
 ├── App/          # KApp: 큐와 Task 생성, 시작·종료 순서
-├── Tasks/        # KTask(공통 부모), KCameraTask, KNetTask
+├── Tasks/        # KTask(공통 부모), KCameraTask, KNetworkTask
 ├── Commands/     # KSysCmd, KNetCmd: 터미널 CLI 명령
-├── Managers/     # KCameraManager, KNetManager (싱글턴)
+├── Managers/     # KCameraManager, KNetworkManager (싱글턴)
 ├── Drivers/      # KLightSensor(조도 센서), KIrControl(IR 필터·LED)
 ├── System/       # KDefine: 펌웨어 버전, 배너, 디버그 여부
 └── Utils/        # KLogger: 로그 매크로, KCmd: CLI 해석기
@@ -106,8 +106,8 @@ K_RELEASE_COMMAND(sys, tick, "", "print uptime in ms")
 
 | 항목 | 파일 |
 | --- | --- |
-| Wi-Fi 접속 정보 | `K-Drone/Managers/Src/KNetManager.cpp` |
-| 수신 PC 주소와 포트 | `K-Drone/Tasks/Src/KNetTask.cpp` |
+| Wi-Fi 접속 정보 | `K-Drone/Managers/Src/KNetworkManager.cpp` |
+| 수신 PC 주소와 포트 | `K-Drone/Tasks/Src/KNetworkTask.cpp` |
 | 카메라 핀, 해상도, JPEG 품질 | `K-Drone/Managers/Src/KCameraManager.cpp` |
 | 펌웨어 버전, CLI 입력 길이와 확인 주기 | `K-Drone/System/Inc/KDefine.h` |
 
