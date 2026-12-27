@@ -8,7 +8,7 @@
 
 namespace KDrone
 {
-static KCmdItem sysGroup("sys", "version, uptime, log level and reboot");
+K_COMMAND_GROUP(sys, "version, uptime, log level and reboot")
 
 K_RELEASE_COMMAND(sys, version, "", "print firmware version")
 {

@@ -15,7 +15,7 @@ struct KCmdItem final
 
     // 만들어지면서 KCmd::Register()로 자신을 목록에 추가한다.
     KCmdItem(const char *group, const char *name, const char *usage, const char *desc, KHandler handler);
-    // 그룹 소개. help에 "<group> <command> - <desc>"로 보인다. 그룹마다 하나씩 만든다.
+    // 그룹 소개. 직접 만들지 말고 K_COMMAND_GROUP을 쓴다.
     KCmdItem(const char *group, const char *desc);
     KCmdItem(const KCmdItem &) = delete;
     KCmdItem &operator=(const KCmdItem &) = delete;
@@ -56,6 +56,10 @@ class KCmd final
     bool isLineOverflow = false;
 };
 } // namespace KDrone
+
+// 그룹 소개를 등록한다. help에 "<Group> <command> - <Desc>"로 보인다. 그룹마다 한 번 쓰고, 끝에 세미콜론을 붙이지 않는다.
+// Debug와 Release 빌드 모두에 들어간다.
+#define K_COMMAND_GROUP(Group, Desc) static KDrone::KCmdItem Group_##Group(#Group, Desc);
 
 // 명령을 정의하면서 등록까지 한다. 바로 뒤에 { 본문 }을 쓴다. 입력 형식은 "<Group> <Name> <Usage>"다.
 // 본문의 args는 명령 이름 뒤의 나머지 문자열이다. 인자가 잘못되면 false를 반환한다. 그러면 사용법이 출력된다.

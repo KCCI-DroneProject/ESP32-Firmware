@@ -3,7 +3,7 @@
 
 namespace KDrone
 {
-static KCmdItem netGroup("net", "Wi-Fi connection");
+K_COMMAND_GROUP(net, "Wi-Fi connection")
 
 K_RELEASE_COMMAND(net, status, "", "print Wi-Fi and IP state")
 {

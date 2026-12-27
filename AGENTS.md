@@ -11,7 +11,7 @@
 | `K-Drone/KMain.cpp` | ESP-IDF 진입점(`app_main`). `KApp`만 실행한다 | 자유 |
 | `K-Drone/App/` | 큐와 Task의 생성, 시작·종료 순서, CLI 입력 | 자유 |
 | `K-Drone/Tasks/` | FreeRTOS Task | 자유 |
-| `K-Drone/Command/` | 터미널 CLI 명령(`KSysCmd.cpp`, `KNetCmd.cpp`). `K_COMMAND`(debug 전용)나 `K_RELEASE_COMMAND`(release에도 포함)로 정의하면 자동 등록되며 헤더는 만들지 않는다 | 자유 |
+| `K-Drone/Command/` | 터미널 CLI 명령(`KSysCmd.cpp`, `KNetCmd.cpp`). `K_COMMAND`(debug 전용)나 `K_RELEASE_COMMAND`(release에도 포함)로 정의하면 자동 등록되며, 그룹 소개는 `K_COMMAND_GROUP`으로 한 번 적는다. 헤더는 만들지 않는다 | 자유 |
 | `K-Drone/Managers/` | 카메라, 네트워크처럼 하나뿐인 자원을 관리하는 싱글턴 | 자유 |
 | `K-Drone/Drivers/` | 센서, GPIO 등 개별 부품 제어 | 자유 |
 | `K-Drone/System/` | 펌웨어 버전, `K_DEBUG` 등 공통 정의(`KDefine.h`) | 자유 |
@@ -42,7 +42,7 @@
 - 인덱스처럼 바로 의미가 보이는 숫자는 상수화하지 않는다. 의미가 드러나지 않는 숫자는 알아보기 쉬운 이름의 상수로 만든다.
 
 ### ESP-IDF 예외
-- `K_DECLARE_SINGLETON`은 `friend`와 생성자 선언을 함수로 대신할 수 없어 허용한 매크로다. `KLOG_*`도 파일 이름을 태그로 붙이려고 허용한다. `K_COMMAND`와 `K_RELEASE_COMMAND`는 명령 함수 정의와 등록을 한 번에 하려고 허용한다. 다른 매크로 함수는 만들지 않는다.
+- `K_DECLARE_SINGLETON`은 `friend`와 생성자 선언을 함수로 대신할 수 없어 허용한 매크로다. `KLOG_*`도 파일 이름을 태그로 붙이려고 허용한다. `K_COMMAND`, `K_RELEASE_COMMAND`, `K_COMMAND_GROUP`은 명령·그룹의 정의와 등록을 한 번에 하려고 허용한다. 다른 매크로 함수는 만들지 않는다.
 - 로그는 `KLOG_ERROR`, `KLOG_WARN`, `KLOG_INFO`, `KLOG_DEBUG`를 쓴다. `ESP_LOGx`를 직접 부르지 않는다. `KLOG_DEBUG`는 Debug 빌드에서 `sys log 4`로 켰을 때만 출력된다. 프레임마다 찍는 로그는 `KLOG_DEBUG`로 쓴다. `std::format`과 `iostream`은 펌웨어 크기를 크게 늘리므로 쓰지 않는다.
 - 오류는 예외 대신 `esp_err_t`로 반환하고, 호출한 쪽에서 반드시 확인한다.
 - ESP-IDF와 FreeRTOS에 넘기는 콜백은 `static` 멤버 함수나 캡처 없는 람다로 만들고, 객체는 `void*` 인자로 전달한다.

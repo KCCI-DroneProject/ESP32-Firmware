@@ -83,10 +83,10 @@ idf.py -B build-debug -p COM9 flash monitor
 
 `help`를 입력하면 그룹 목록이, `sys`처럼 그룹만 입력하면 그 그룹의 명령이 나옵니다.
 
-명령은 `K-Drone/Command/Src/`의 `.cpp`에 `K_COMMAND`나 `K_RELEASE_COMMAND`로 추가합니다. 등록은 자동입니다. 새 그룹은 `KCmdItem`으로 소개를 한 줄 적어야 `help`에 나옵니다.
+명령은 `K-Drone/Command/Src/`의 `.cpp`에 `K_COMMAND`나 `K_RELEASE_COMMAND`로 추가합니다. 등록은 자동입니다. 새 그룹은 `K_COMMAND_GROUP`으로 소개를 한 줄 적어야 `help`에 나옵니다.
 
 ```cpp
-static KCmdItem sysGroup("sys", "version, uptime, log level and reboot"); // 그룹마다 한 번
+K_COMMAND_GROUP(sys, "version, uptime, log level and reboot") // 그룹마다 한 번
 
 K_RELEASE_COMMAND(sys, tick, "", "print uptime in ms")
 {
