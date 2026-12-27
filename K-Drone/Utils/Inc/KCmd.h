@@ -24,7 +24,7 @@ struct KCmdItem final
     const char *name;
     const char *usage; // 인자 형식, 인자가 없으면 ""
     const char *desc;
-    KHandler handler; // 그룹 소개면 nullptr
+    KHandler handler;         // 그룹 소개면 nullptr
     KCmdItem *next = nullptr; // 다음 명령, 마지막이면 nullptr
 };
 
@@ -59,7 +59,19 @@ class KCmd final
 
 // 명령을 정의하면서 등록까지 한다. 바로 뒤에 { 본문 }을 쓴다. 입력 형식은 "<Group> <Name> <Usage>"다.
 // 본문의 args는 명령 이름 뒤의 나머지 문자열이다. 인자가 잘못되면 false를 반환한다. 그러면 사용법이 출력된다.
+// Debug와 Release 빌드 모두에 들어간다.
+#define K_RELEASE_COMMAND(Group, Name, Usage, Desc)                                                                    \
+    static bool Cmd_##Group##_##Name(std::string_view args);                                                           \
+    static KDrone::KCmdItem Item_##Group##_##Name(#Group, #Name, Usage, Desc, Cmd_##Group##_##Name);                   \
+    static bool Cmd_##Group##_##Name([[maybe_unused]] std::string_view args)
+
+// Debug 빌드에만 들어간다. Release에서는 등록하지 않으므로 컴파일러가 쓰이지 않는 본문을 지운다.
+#ifdef CONFIG_COMPILER_OPTIMIZATION_DEBUG
 #define K_COMMAND(Group, Name, Usage, Desc)                                                                            \
     static bool Cmd_##Group##_##Name(std::string_view args);                                                           \
     static KDrone::KCmdItem Item_##Group##_##Name(#Group, #Name, Usage, Desc, Cmd_##Group##_##Name);                   \
     static bool Cmd_##Group##_##Name([[maybe_unused]] std::string_view args)
+#else
+#define K_COMMAND(Group, Name, Usage, Desc)                                                                            \
+    [[maybe_unused]] static bool Cmd_##Group##_##Name([[maybe_unused]] std::string_view args)
+#endif
