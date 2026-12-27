@@ -9,8 +9,8 @@ if(DEFINED COMPONENT_DIR)
         SRCS
             "K-Drone/KMain.cpp"
             "K-Drone/App/Src/KApp.cpp"
-            "K-Drone/Command/Src/KNetCmd.cpp"
-            "K-Drone/Command/Src/KSysCmd.cpp"
+            "K-Drone/Commands/Src/KNetCmd.cpp"
+            "K-Drone/Commands/Src/KSysCmd.cpp"
             "K-Drone/Drivers/Src/KLightSensor.cpp"
             "K-Drone/Drivers/Src/KIrControl.cpp"
             "K-Drone/Managers/Src/KCameraManager.cpp"

@@ -19,14 +19,14 @@ K-Drone/
 ├── KMain.cpp     # ESP-IDF 진입점(app_main). KApp만 실행
 ├── App/          # KApp: 큐와 Task 생성, 시작·종료 순서
 ├── Tasks/        # KTask(공통 부모), KCameraTask, KNetworkTask
-├── Command/      # KSysCmd, KNetCmd: 터미널 CLI 명령
+├── Commands/     # KSysCmd, KNetCmd: 터미널 CLI 명령
 ├── Managers/     # KCameraManager, KNetworkManager (싱글턴)
 ├── Drivers/      # KLightSensor(조도 센서), KIrControl(IR 필터·LED)
 ├── System/       # KDefine: 펌웨어 버전, 배너, 디버그 여부
 └── Utils/        # KLogger: 로그 매크로, KCmd: CLI 해석기
 ```
 
-의존 방향은 App → Tasks·Command → Managers → Drivers입니다. 모듈마다 헤더는 `Inc/`, 소스는 `Src/`에 있습니다.
+의존 방향은 App → Tasks·Commands → Managers → Drivers입니다. 모듈마다 헤더는 `Inc/`, 소스는 `Src/`에 있습니다.
 
 ### 실행 흐름
 
@@ -86,7 +86,7 @@ idf.py -B build-debug -p COM9 flash monitor
 
 값을 주기적으로 보여주는 명령은 본문에서 `KCmd::ToggleRepeat(함수, 주기)`를 부르면 됩니다. 같은 명령을 다시 입력하면 꺼지고, 동시에 4개까지 켤 수 있습니다.
 
-명령은 `K-Drone/Command/Src/`의 `.cpp`에 `K_COMMAND`나 `K_RELEASE_COMMAND`로 추가합니다. 등록은 자동입니다. 새 그룹은 `K_COMMAND_GROUP`으로 소개를 한 줄 적어야 `help`에 나옵니다.
+명령은 `K-Drone/Commands/Src/`의 `.cpp`에 `K_COMMAND`나 `K_RELEASE_COMMAND`로 추가합니다. 등록은 자동입니다. 새 그룹은 `K_COMMAND_GROUP`으로 소개를 한 줄 적어야 `help`에 나옵니다.
 
 ```cpp
 K_COMMAND_GROUP(sys, "version, uptime, log level and reboot") // 그룹마다 한 번

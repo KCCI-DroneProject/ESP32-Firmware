@@ -11,7 +11,7 @@
 | `K-Drone/KMain.cpp` | ESP-IDF 진입점(`app_main`). `KApp`만 실행한다 | 자유 |
 | `K-Drone/App/` | 큐와 Task의 생성, 시작·종료 순서, CLI 입력 | 자유 |
 | `K-Drone/Tasks/` | FreeRTOS Task | 자유 |
-| `K-Drone/Command/` | 터미널 CLI 명령(`KSysCmd.cpp`, `KNetCmd.cpp`). `K_COMMAND`(debug 전용)나 `K_RELEASE_COMMAND`(release에도 포함)로 정의하면 자동 등록되며, 그룹 소개는 `K_COMMAND_GROUP`으로 한 번 적는다. 헤더는 만들지 않는다 | 자유 |
+| `K-Drone/Commands/` | 터미널 CLI 명령(`KSysCmd.cpp`, `KNetCmd.cpp`). `K_COMMAND`(debug 전용)나 `K_RELEASE_COMMAND`(release에도 포함)로 정의하면 자동 등록되며, 그룹 소개는 `K_COMMAND_GROUP`으로 한 번 적는다. 헤더는 만들지 않는다 | 자유 |
 | `K-Drone/Managers/` | 카메라, 네트워크처럼 하나뿐인 자원을 관리하는 싱글턴 | 자유 |
 | `K-Drone/Drivers/` | 센서, GPIO 등 개별 부품 제어 | 자유 |
 | `K-Drone/System/` | 펌웨어 버전, `K_DEBUG` 등 공통 정의(`KDefine.h`) | 자유 |
@@ -23,7 +23,7 @@
 - 설정을 바꿀 때는 `sdkconfig`가 아니라 `sdkconfig.defaults`를 고친다. 핀 번호는 `KCameraManager.cpp`, `KApp.cpp`, `KIrControl.cpp`를 확인한다.
 
 ### 계층 규칙
-- 의존 방향은 App → Tasks·Command → Managers → Drivers다. 아래 계층은 위 계층을 모르게 작성한다.
+- 의존 방향은 App → Tasks·Commands → Managers → Drivers다. 아래 계층은 위 계층을 모르게 작성한다.
 - Task끼리 직접 참조하지 않는다. 데이터와 신호는 `KApp`이 만든 큐·이벤트 그룹으로 주고받는다.
 - 싱글턴은 Manager에만 쓴다. `KSingleton<T>`를 public 상속하고 private 영역에 `K_DECLARE_SINGLETON(클래스명);`을 선언한 뒤 `Init()`, `Deinit()`, 소멸자를 구현한다.
 
