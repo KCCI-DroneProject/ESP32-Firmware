@@ -76,12 +76,15 @@ idf.py -B build-debug -p COM9 flash monitor
 | --- | --- |
 | `sys version` | 펌웨어 버전 배너 (부팅할 때도 출력) |
 | `sys tick` | 부팅 후 지난 시간(ms) |
+| `sys mem` | 남은 내부 메모리를 1초마다 출력, 다시 입력하면 멈춤 |
 | `sys log [0-4]` | 로그 레벨 확인·변경 (0 없음, 1 오류, 2 경고, 3 정보, 4 디버그) |
 | `sys reboot` | 재시작 |
 | `net status` | Wi-Fi 연결과 IP 상태 |
 | `net disconnect` | Wi-Fi를 끊어 자동 재연결을 시험 |
 
 `help`를 입력하면 그룹 목록이, `sys`처럼 그룹만 입력하면 그 그룹의 명령이 나옵니다.
+
+값을 주기적으로 보여주는 명령은 본문에서 `KCmd::ToggleRepeat(함수, 주기)`를 부르면 됩니다. 같은 명령을 다시 입력하면 꺼지고, 동시에 4개까지 켤 수 있습니다.
 
 명령은 `K-Drone/Command/Src/`의 `.cpp`에 `K_COMMAND`나 `K_RELEASE_COMMAND`로 추가합니다. 등록은 자동입니다. 새 그룹은 `K_COMMAND_GROUP`으로 소개를 한 줄 적어야 `help`에 나옵니다.
 

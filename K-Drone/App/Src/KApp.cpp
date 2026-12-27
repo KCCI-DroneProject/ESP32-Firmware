@@ -79,6 +79,7 @@ esp_err_t KApp::Run()
         char c = 0;
         while (read(STDIN_FILENO, &c, 1) == 1)
             cmd.ProcessChar(c);
+        KCmd::Update();
         vTaskDelay(pdMS_TO_TICKS(K_CMD_POLL_INTERVAL_MS));
     }
     return ESP_OK;

@@ -28,4 +28,5 @@ constexpr bool K_DEBUG = false;
 /* CLI */
 constexpr std::size_t K_CMD_LINE_SIZE = 64;          // 명령 한 줄의 최대 글자 수
 constexpr std::uint32_t K_CMD_POLL_INTERVAL_MS = 20; // 터미널 입력 확인 주기
+constexpr std::size_t K_CMD_REPEAT_COUNT = 4;        // 동시에 켤 수 있는 반복 출력 개수
 } // namespace KDrone

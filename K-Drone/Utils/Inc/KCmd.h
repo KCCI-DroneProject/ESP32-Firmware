@@ -29,11 +29,16 @@ struct KCmdItem final
 class KCmd final
 {
   public:
+    using KRepeatHandler = void (*)();
+
     KCmd() = default;
     KCmd(const KCmd &) = delete;
     KCmd &operator=(const KCmd &) = delete;
 
     void ProcessChar(char c);
+
+    static void Update();
+    static void ToggleRepeat(KRepeatHandler handler, std::uint32_t periodMs);
 
     [[gnu::format(printf, 1, 2)]] static void Printf(const char *format, ...);
     // args에서 단어 하나를 떼어낸다. 남은 단어가 없으면 빈 문자열
@@ -44,12 +49,20 @@ class KCmd final
   private:
     friend struct KCmdItem; // 생성자에서 first, tail에 자신을 연결한다.
 
+    struct KRepeat
+    {
+        KRepeatHandler handler; // 빈 칸이면 nullptr
+        std::uint32_t periodMs;
+        std::int64_t lastTimeMs;
+    };
+
     static void Execute(std::string_view args);
     static void PrintItem(const char *prefix, const KCmdItem &item);
     static bool HasCommand(std::string_view group);
 
     static inline KCmdItem *first = nullptr;
     static inline KCmdItem *tail = nullptr;
+    static inline std::array<KRepeat, K_CMD_REPEAT_COUNT> repeats{};
 
     std::array<char, K_CMD_LINE_SIZE> line{};
     std::size_t lineLength = 0;

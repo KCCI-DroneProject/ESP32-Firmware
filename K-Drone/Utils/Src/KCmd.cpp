@@ -1,5 +1,6 @@
 #include "KCmd.h"
 
+#include "esp_timer.h"
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -14,6 +15,8 @@ static bool IsSameName(std::string_view left, std::string_view right)
     const auto toLower = [](unsigned char c) { return std::tolower(c); };
     return std::ranges::equal(left, right, {}, toLower, toLower);
 }
+
+static std::int64_t GetTimeMs() { return esp_timer_get_time() / 1000; }
 
 KCmdItem::KCmdItem(const char *group, const char *name, const char *usage, const char *desc, KHandler handler)
     : group(group), name(name), usage(usage), desc(desc), handler(handler)
@@ -78,6 +81,43 @@ void KCmd::ProcessChar(char c)
         // 넘치면 줄바꿈까지 버린다.
         isLineOverflow = true;
     }
+}
+
+void KCmd::Update()
+{
+    for (KRepeat &repeat : repeats)
+    {
+        const std::int64_t now = GetTimeMs();
+        if (repeat.handler != nullptr && now - repeat.lastTimeMs >= repeat.periodMs)
+        {
+            repeat.lastTimeMs = now;
+            repeat.handler();
+        }
+    }
+}
+
+void KCmd::ToggleRepeat(KRepeatHandler handler, std::uint32_t periodMs)
+{
+    KRepeat *empty = nullptr;
+    for (KRepeat &repeat : repeats)
+    {
+        if (repeat.handler == handler)
+        {
+            repeat.handler = nullptr;
+            return;
+        }
+        if (empty == nullptr && repeat.handler == nullptr)
+        {
+            empty = &repeat;
+        }
+    }
+
+    if (empty == nullptr)
+    {
+        Printf("too many repeats (max %u)\n", static_cast<unsigned>(repeats.size()));
+        return;
+    }
+    *empty = {handler, periodMs, GetTimeMs()};
 }
 
 void KCmd::Printf(const char *format, ...)

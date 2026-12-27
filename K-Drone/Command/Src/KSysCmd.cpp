@@ -1,5 +1,6 @@
 #include "KCmd.h"
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -8,7 +9,14 @@
 
 namespace KDrone
 {
-K_COMMAND_GROUP(sys, "version, uptime, log level and reboot")
+static void PrintMemory()
+{
+    KCmd::Printf("internal heap free=%u min=%u bytes\n",
+                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+                 static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
+}
+
+K_COMMAND_GROUP(sys, "version, uptime, memory, log level and reboot")
 
 K_RELEASE_COMMAND(sys, version, "", "print firmware version")
 {
@@ -19,6 +27,13 @@ K_RELEASE_COMMAND(sys, version, "", "print firmware version")
 K_RELEASE_COMMAND(sys, tick, "", "print uptime in ms")
 {
     KCmd::Printf("tick=%lu ms\n", static_cast<unsigned long>(esp_timer_get_time() / 1000));
+    return true;
+}
+
+K_RELEASE_COMMAND(sys, mem, "", "start or stop printing free memory every 1s")
+{
+    constexpr std::uint32_t K_PERIOD_MS = 1000;
+    KCmd::ToggleRepeat(PrintMemory, K_PERIOD_MS);
     return true;
 }
 
