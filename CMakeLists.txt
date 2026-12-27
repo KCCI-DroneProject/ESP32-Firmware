@@ -16,9 +16,9 @@ if(DEFINED COMPONENT_DIR)
             "K-Drone/Managers/Src/KCameraManager.cpp"
             "K-Drone/Tasks/Src/KTask.cpp"
             "K-Drone/Tasks/Src/KCameraTask.cpp"
-            "K-Drone/Tasks/Src/KNetworkTask.cpp"
+            "K-Drone/Tasks/Src/KNetTask.cpp"
             "K-Drone/Utils/Src/KCmd.cpp"
-            "K-Drone/Managers/Src/KNetworkManager.cpp"
+            "K-Drone/Managers/Src/KNetManager.cpp"
         INCLUDE_DIRS
             "K-Drone/App/Inc"
             "K-Drone/Drivers/Inc"

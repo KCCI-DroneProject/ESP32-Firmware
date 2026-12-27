@@ -1,7 +1,7 @@
 #pragma once
 
 #include "KCameraTask.h"
-#include "KNetworkTask.h"
+#include "KNetTask.h"
 
 namespace KDrone
 {
@@ -20,7 +20,7 @@ class KApp final
     esp_err_t InitializeTokayPower();
 
     KCameraTask cameraTask;
-    KNetworkTask networkTask;
+    KNetTask networkTask;
     FrameQueues frameQueues{};
     bool cameraInitialized = false;
     bool networkInitialized = false;

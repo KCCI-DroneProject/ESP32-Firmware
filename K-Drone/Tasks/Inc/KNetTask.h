@@ -1,7 +1,7 @@
 #pragma once
 
 #include "KFrameQueues.h"
-#include "KNetworkManager.h"
+#include "KNetManager.h"
 #include "KTask.h"
 #include <array>
 #include <cstddef>
@@ -18,9 +18,9 @@ struct KCommonHeader
 {
     static constexpr std::uint16_t K_SERIALIZED_SIZE = 8;
 
-    std::uint16_t magic = KNetworkManager::K_PACKET_MAGIC; // 0: ASCII "KC"
-    std::uint16_t messageId = 0;                         // 2: 메시지 종류 (값은 추후 정의, 0은 임시값)
-    std::uint32_t payloadSize = 0;                       // 4: 공통 Header 이후의 바이트 수
+    std::uint16_t magic = KNetManager::K_PACKET_MAGIC; // 0: ASCII "KC"
+    std::uint16_t messageId = 0;                       // 2: 메시지 종류 (값은 추후 정의, 0은 임시값)
+    std::uint32_t payloadSize = 0;                     // 4: 공통 Header 이후의 바이트 수
 };
 
 struct FrameHeader
@@ -47,10 +47,10 @@ struct FramePacket
     const std::uint8_t *data = nullptr;
 };
 
-class KNetworkTask final : public KTask
+class KNetTask final : public KTask
 {
   public:
-    // KNetworkManager를 초기화한 뒤 호출합니다. Wi-Fi 연결과 UDP 준비는 Task 안에서 합니다.
+    // KNetManager를 초기화한 뒤 호출합니다. Wi-Fi 연결과 UDP 준비는 Task 안에서 합니다.
     esp_err_t Start(const FrameQueues &queues);
 
   private:
@@ -67,6 +67,6 @@ class KNetworkTask final : public KTask
                                      std::uint8_t chunkIndex = 0);
     static esp_err_t SerializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
                                      std::size_t &outSize);
-    esp_err_t SendFrame(KNetworkManager &manager, const Frame &frame);
+    esp_err_t SendFrame(KNetManager &manager, const Frame &frame);
 };
 } // namespace KDrone

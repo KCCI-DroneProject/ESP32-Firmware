@@ -1,5 +1,5 @@
-#include "KNetworkTask.h"
-#include "KNetworkManager.h"
+#include "KNetTask.h"
+#include "KNetManager.h"
 
 #include "KLogger.h"
 #include "freertos/task.h"
@@ -17,7 +17,7 @@ constexpr TickType_t K_WIFI_RETRY_INTERVAL = pdMS_TO_TICKS(5000);
 
 namespace KDrone
 {
-esp_err_t KNetworkTask::Start(const FrameQueues &queues)
+esp_err_t KNetTask::Start(const FrameQueues &queues)
 {
     if (queues.readyFrames == nullptr || queues.returnedFrames == nullptr || queues.captureEvents == nullptr)
     {
@@ -31,8 +31,7 @@ esp_err_t KNetworkTask::Start(const FrameQueues &queues)
     return StartTask("network task", K_STACK_BYTES, K_PRIORITY, K_CORE_ID);
 }
 
-esp_err_t KNetworkTask::ConstructPacket(const struct Frame &frame, struct FramePacket &outPacket,
-                                        std::uint8_t chunkIndex)
+esp_err_t KNetTask::ConstructPacket(const struct Frame &frame, struct FramePacket &outPacket, std::uint8_t chunkIndex)
 {
     outPacket = {};
     const FrameMetadata &metadata = frame.metadata;
@@ -69,8 +68,8 @@ esp_err_t KNetworkTask::ConstructPacket(const struct Frame &frame, struct FrameP
     return ESP_OK;
 }
 
-esp_err_t KNetworkTask::SerializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
-                                        std::size_t &outSize)
+esp_err_t KNetTask::SerializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
+                                    std::size_t &outSize)
 {
     outSize = 0;
     const FrameHeader &header = packet.header;
@@ -112,7 +111,7 @@ esp_err_t KNetworkTask::SerializePacket(const FramePacket &packet, std::uint8_t 
     return ESP_OK;
 }
 
-esp_err_t KNetworkTask::SendFrame(KNetworkManager &manager, const Frame &frame)
+esp_err_t KNetTask::SendFrame(KNetManager &manager, const Frame &frame)
 {
     FramePacket packet{};
     esp_err_t result = ConstructPacket(frame, packet);
@@ -153,9 +152,9 @@ esp_err_t KNetworkTask::SendFrame(KNetworkManager &manager, const Frame &frame)
     return ESP_OK;
 }
 
-void KNetworkTask::Run()
+void KNetTask::Run()
 {
-    auto &manager = KNetworkManager::GetInstance();
+    auto &manager = KNetManager::GetInstance();
     TickType_t lastUDPAttempt = xTaskGetTickCount();
     TickType_t lastWIFIAttempt = lastUDPAttempt - K_WIFI_RETRY_INTERVAL; // 첫 연결은 바로 시도합니다.
     KLOG_INFO("network task started on core=%d", static_cast<int>(xPortGetCoreID()));

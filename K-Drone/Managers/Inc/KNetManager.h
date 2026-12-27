@@ -13,7 +13,7 @@
 
 namespace KDrone
 {
-class KNetworkManager final : public KSingleton<KNetworkManager>
+class KNetManager final : public KSingleton<KNetManager>
 {
   public:
     // 공통 Header 식별자: 네트워크 바이트 순서로 기록하면 ASCII "KC"입니다.
@@ -35,7 +35,7 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
     bool IsUDPReady() const { return IsIPReady() && udpSocket >= 0; }
 
   private:
-    K_DECLARE_SINGLETON(KNetworkManager);
+    K_DECLARE_SINGLETON(KNetManager);
 
     void HandleWIFIEvent(esp_event_base_t eventBase, std::int32_t eventId, void *eventData);
     esp_err_t SetInitWIFIConfig();

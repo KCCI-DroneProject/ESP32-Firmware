@@ -2,7 +2,7 @@
 #include "KCameraManager.h"
 #include "KCmd.h"
 #include "KDefine.h"
-#include "KNetworkManager.h"
+#include "KNetManager.h"
 #include "driver/gpio.h"
 #include "freertos/task.h"
 #include <unistd.h>
@@ -43,7 +43,7 @@ esp_err_t KApp::Init()
         Deinit();
         return ESP_ERR_NO_MEM;
     }
-    result = KNetworkManager::GetInstance().Init();
+    result = KNetManager::GetInstance().Init();
     if (result != ESP_OK)
     {
         Deinit();
@@ -104,7 +104,7 @@ esp_err_t KApp::Deinit()
     }
     if (networkInitialized)
     {
-        const auto networkResult = KNetworkManager::GetInstance().Deinit();
+        const auto networkResult = KNetManager::GetInstance().Deinit();
         if (networkResult == ESP_OK)
             networkInitialized = false;
         if (result == ESP_OK)
