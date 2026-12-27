@@ -9,36 +9,28 @@
 
 namespace KDrone
 {
-namespace
-{
-bool IsSameName(std::string_view left, std::string_view right)
+static bool IsSameName(std::string_view left, std::string_view right)
 {
     const auto toLower = [](unsigned char c) { return std::tolower(c); };
     return std::ranges::equal(left, right, {}, toLower, toLower);
 }
-} // namespace
 
 KCmdItem::KCmdItem(const char *group, const char *name, const char *usage, const char *desc, KHandler handler)
     : group(group), name(name), usage(usage), desc(desc), handler(handler)
 {
-    KCmd::Register(*this);
+    if (KCmd::first == nullptr)
+    {
+        KCmd::first = this;
+    }
+    else
+    {
+        KCmd::tail->next = this;
+    }
+    KCmd::tail = this;
 }
 
 KCmdItem::KCmdItem(const char *group, const char *desc) : KCmdItem(group, "<command>", "", desc, nullptr)
 {
-}
-
-void KCmd::Register(KCmdItem &item)
-{
-    if (first == nullptr)
-    {
-        first = &item;
-    }
-    else
-    {
-        tail->next = &item;
-    }
-    tail = &item;
 }
 
 void KCmd::ProcessChar(char c)
@@ -126,29 +118,41 @@ std::optional<std::int32_t> KCmd::NextInt(std::string_view &args, std::int32_t m
     return value;
 }
 
+void KCmd::PrintItem(const char *prefix, const KCmdItem &item)
+{
+    const char *const separator = item.usage[0] == '\0' ? "" : " ";
+    Printf("%s%s %s%s%s - %s\n", prefix, item.group, item.name, separator, item.usage, item.desc);
+}
+
+bool KCmd::HasCommand(std::string_view group)
+{
+    for (const KCmdItem *item = first; item != nullptr; item = item->next)
+    {
+        if (item->handler != nullptr && IsSameName(group, item->group))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void KCmd::Execute(std::string_view args)
 {
-    const auto printItem = [](const char *prefix, const KCmdItem &item)
-    {
-        const char *const separator = item.usage[0] == '\0' ? "" : " ";
-        Printf("%s%s %s%s%s - %s\n", prefix, item.group, item.name, separator, item.usage, item.desc);
-    };
-
     const std::string_view group = NextWord(args);
     const std::string_view name = NextWord(args);
     bool isKnownGroup = false;
     for (const KCmdItem *item = first; item != nullptr; item = item->next)
     {
-        if (!IsSameName(group, item->group))
+        if (item->handler == nullptr || !IsSameName(group, item->group))
         {
             continue;
         }
         isKnownGroup = true;
-        if (item->handler != nullptr && IsSameName(name, item->name))
+        if (IsSameName(name, item->name))
         {
             if (!item->handler(args))
             {
-                printItem("usage: ", *item);
+                PrintItem("usage: ", *item);
             }
             return;
         }
@@ -162,9 +166,12 @@ void KCmd::Execute(std::string_view args)
     for (const KCmdItem *item = first; item != nullptr; item = item->next)
     {
         const bool isGroupItem = item->handler == nullptr;
-        if (isKnownGroup ? !isGroupItem && IsSameName(group, item->group) : isGroupItem)
+        // 명령이 모두 debug 전용인 그룹은 release에서 비어 있으므로 숨긴다.
+        const bool isListed =
+            isKnownGroup ? !isGroupItem && IsSameName(group, item->group) : isGroupItem && HasCommand(item->group);
+        if (isListed)
         {
-            printItem("  ", *item);
+            PrintItem("  ", *item);
         }
     }
 }

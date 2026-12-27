@@ -13,9 +13,7 @@ struct KCmdItem final
 {
     using KHandler = bool (*)(std::string_view args);
 
-    // 만들어지면서 KCmd::Register()로 자신을 목록에 추가한다.
     KCmdItem(const char *group, const char *name, const char *usage, const char *desc, KHandler handler);
-    // 그룹 소개. 직접 만들지 말고 K_COMMAND_GROUP을 쓴다.
     KCmdItem(const char *group, const char *desc);
     KCmdItem(const KCmdItem &) = delete;
     KCmdItem &operator=(const KCmdItem &) = delete;
@@ -35,8 +33,6 @@ class KCmd final
     KCmd(const KCmd &) = delete;
     KCmd &operator=(const KCmd &) = delete;
 
-    static void Register(KCmdItem &item);
-
     void ProcessChar(char c);
 
     [[gnu::format(printf, 1, 2)]] static void Printf(const char *format, ...);
@@ -46,7 +42,11 @@ class KCmd final
     static std::optional<std::int32_t> NextInt(std::string_view &args, std::int32_t min, std::int32_t max);
 
   private:
+    friend struct KCmdItem; // 생성자에서 first, tail에 자신을 연결한다.
+
     static void Execute(std::string_view args);
+    static void PrintItem(const char *prefix, const KCmdItem &item);
+    static bool HasCommand(std::string_view group);
 
     static inline KCmdItem *first = nullptr;
     static inline KCmdItem *tail = nullptr;
@@ -58,7 +58,7 @@ class KCmd final
 } // namespace KDrone
 
 // 그룹 소개를 등록한다. help에 "<Group> <command> - <Desc>"로 보인다. 그룹마다 한 번 쓰고, 끝에 세미콜론을 붙이지 않는다.
-// Debug와 Release 빌드 모두에 들어간다.
+// Debug와 Release 빌드 모두에 들어가지만, 등록된 명령이 없는 그룹은 help에 나오지 않는다.
 #define K_COMMAND_GROUP(Group, Desc) static KDrone::KCmdItem Group_##Group(#Group, Desc);
 
 // 명령을 정의하면서 등록까지 한다. 바로 뒤에 { 본문 }을 쓴다. 입력 형식은 "<Group> <Name> <Usage>"다.
