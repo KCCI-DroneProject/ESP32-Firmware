@@ -10,19 +10,19 @@ namespace KDrone
 {
 static KCmdItem sysGroup("sys", "version, uptime, log level and reboot");
 
-K_COMMAND(sys, version, "", "print firmware version")
+K_RELEASE_COMMAND(sys, version, "", "print firmware version")
 {
     KCmd::Printf("%s\n  ESP32 Firmware v%s\n", K_BANNER, K_ESP_VERSION);
     return true;
 }
 
-K_COMMAND(sys, tick, "", "print uptime in ms")
+K_RELEASE_COMMAND(sys, tick, "", "print uptime in ms")
 {
     KCmd::Printf("tick=%lu ms\n", static_cast<unsigned long>(esp_timer_get_time() / 1000));
     return true;
 }
 
-K_COMMAND(sys, log, "[0:none 1:error 2:warn 3:info 4:debug]", "get or set log level")
+K_RELEASE_COMMAND(sys, log, "[0:none 1:error 2:warn 3:info 4:debug]", "get or set log level")
 {
     if (!args.empty())
     {
@@ -38,7 +38,7 @@ K_COMMAND(sys, log, "[0:none 1:error 2:warn 3:info 4:debug]", "get or set log le
 }
 
 // TODO: 비행 중인지 확인하지 않는다, 시동(arm) 상태를 알 수 있게 되면 시동 중에는 거부한다.
-K_COMMAND(sys, reboot, "", "restart the firmware")
+K_RELEASE_COMMAND(sys, reboot, "", "restart the firmware")
 {
     constexpr TickType_t K_OUTPUT_DELAY = pdMS_TO_TICKS(100);
     KCmd::Printf("rebooting...\n");

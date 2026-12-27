@@ -74,13 +74,11 @@ esp_err_t KApp::Run()
 
     while (!networkTask.CheckStopRequested() && networkTask.CheckIsStarted() && cameraTask.CheckIsStarted())
     {
-        // CLI는 Debug 빌드에서만 켠다. USB 콘솔의 read()는 입력이 없으면 기다리지 않고 바로 돌아온다.
-        if constexpr (K_DEBUG)
-        {
-            char c = 0;
-            while (read(STDIN_FILENO, &c, 1) == 1)
-                cmd.ProcessChar(c);
-        }
+        // USB 콘솔의 read()는 입력이 없으면 기다리지 않고 바로 돌아온다.
+        // TODO: Release에서도 터미널 명령을 받는다, 실제 배포 전에 Debug 전용으로 막는다.
+        char c = 0;
+        while (read(STDIN_FILENO, &c, 1) == 1)
+            cmd.ProcessChar(c);
         vTaskDelay(pdMS_TO_TICKS(K_CMD_POLL_INTERVAL_MS));
     }
     return ESP_OK;

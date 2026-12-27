@@ -70,7 +70,7 @@ idf.py -B build-debug -p COM9 flash monitor
 
 ## 터미널 CLI
 
-debug 빌드에서는 `idf.py monitor` 화면에 바로 명령을 입력할 수 있습니다. 형식은 `<그룹> <명령> <인자>`이고 대소문자는 구분하지 않습니다.
+`idf.py monitor` 화면에 바로 명령을 입력할 수 있습니다. 형식은 `<그룹> <명령> <인자>`이고 대소문자는 구분하지 않습니다.
 
 | 명령 | 내용 |
 | --- | --- |
@@ -83,19 +83,21 @@ debug 빌드에서는 `idf.py monitor` 화면에 바로 명령을 입력할 수 
 
 `help`를 입력하면 그룹 목록이, `sys`처럼 그룹만 입력하면 그 그룹의 명령이 나옵니다.
 
-명령은 `K-Drone/Command/Src/`의 `.cpp`에 `K_COMMAND`로 추가합니다. 등록은 자동입니다. 새 그룹은 `KCmdItem`으로 소개를 한 줄 적어야 `help`에 나옵니다.
+명령은 `K-Drone/Command/Src/`의 `.cpp`에 `K_COMMAND`나 `K_RELEASE_COMMAND`로 추가합니다. 등록은 자동입니다. 새 그룹은 `KCmdItem`으로 소개를 한 줄 적어야 `help`에 나옵니다.
 
 ```cpp
 static KCmdItem sysGroup("sys", "version, uptime, log level and reboot"); // 그룹마다 한 번
 
-K_COMMAND(sys, tick, "", "print uptime in ms")
+K_RELEASE_COMMAND(sys, tick, "", "print uptime in ms")
 {
     KCmd::Printf("tick=%lu ms\n", static_cast<unsigned long>(esp_timer_get_time() / 1000));
     return true; // false를 반환하면 사용법이 출력된다
 }
 ```
 
-부팅 직후 로그 레벨은 정보(3)입니다. 프레임마다 나오는 로그는 `sys log 4`로 켜고 `sys log 3`으로 끕니다.
+`K_COMMAND` 명령은 debug 빌드에만 들어가고 release 펌웨어에서는 코드까지 빠집니다. release에도 넣을 명령은 `K_RELEASE_COMMAND`로 정의합니다. 지금은 테스트를 위해 모든 명령이 release에도 들어가 있습니다.
+
+부팅 직후 로그 레벨은 정보(3)입니다. 프레임마다 나오는 로그는 `sys log 4`로 켜고 `sys log 3`으로 끕니다. release에는 경고(2) 이하 로그만 들어 있어 레벨을 올려도 더 나오지 않습니다.
 
 ## 설정 위치
 
