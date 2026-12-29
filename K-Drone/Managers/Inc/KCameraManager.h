@@ -47,6 +47,8 @@ class KCameraManager final : public KSingleton<KCameraManager>
     bool CheckIsInitialized() const { return isInitialized; }
     bool HasAcquiredFrame() const;
     bool CanAcquireFrame() const;
+    // Camera Task에서만 변경합니다. 획득을 중지한 동안에도 ReleaseFrame은 가능합니다.
+    void SetAcquisitionEnabled(bool enabled);
 
   private:
     K_DECLARE_SINGLETON(KCameraManager);
@@ -61,6 +63,7 @@ class KCameraManager final : public KSingleton<KCameraManager>
     bool nightMode = false;
     unsigned consecutiveSamples = 0;
     bool isInitialized = false;
+    bool isAcquisitionEnabled = false;
     camera_config_t config{};
     struct AcquiredFrame
     {

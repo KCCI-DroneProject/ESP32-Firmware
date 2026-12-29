@@ -84,6 +84,7 @@ esp_err_t KCameraManager::Init()
 
     this->config = config;
     isInitialized = true;
+    isAcquisitionEnabled = true;
     nextFrameId = 0;
     acquiredFrames = {};
     return ESP_OK;
@@ -103,6 +104,7 @@ esp_err_t KCameraManager::Deinit()
     if (err == ESP_OK)
     {
         isInitialized = false;
+        isAcquisitionEnabled = false;
         config = {};
         nextFrameId = 0;
     }
@@ -175,7 +177,7 @@ bool KCameraManager::HasAcquiredFrame() const
 
 bool KCameraManager::CanAcquireFrame() const
 {
-    if (!isInitialized)
+    if (!isInitialized || !isAcquisitionEnabled)
     {
         return false;
     }
@@ -188,6 +190,16 @@ bool KCameraManager::CanAcquireFrame() const
         }
     }
     return count < config.fb_count;
+}
+
+void KCameraManager::SetAcquisitionEnabled(bool enabled)
+{
+    const bool canEnable = isInitialized && enabled;
+    if (isAcquisitionEnabled != canEnable)
+    {
+        isAcquisitionEnabled = canEnable;
+        KLOG_INFO("frame acquisition %s", canEnable ? "resumed" : "paused");
+    }
 }
 
 esp_err_t KCameraManager::ValidateConfig(const camera_config_t &config) const

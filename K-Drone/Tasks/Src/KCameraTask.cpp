@@ -66,6 +66,48 @@ void KCameraTask::Run()
               static_cast<int>(xPortGetCoreID()), K_CAMERA_FRAME_BUFFER_COUNT);
     while (!CheckStopRequested())
     {
+        Frame returnedFrame{};
+        if (!(xEventGroupGetBits(frameQueues.captureEvents) & K_NETWORK_READY_BIT))
+        {
+            // 새 획득을 막은 상태에서 Network Task가 사용을 마친 버퍼만 회수합니다.
+            manager.SetAcquisitionEnabled(false);
+            while (manager.HasAcquiredFrame() && !CheckStopRequested())
+            {
+                if (xQueueReceive(frameQueues.returnedFrames, &returnedFrame, pdMS_TO_TICKS(100)) == pdTRUE)
+                {
+                    releaseReturnedFrame(returnedFrame);
+                }
+            }
+            if (CheckStopRequested())
+            {
+                break;
+            }
+
+            // 버퍼 회수 후 재연결 또는 종료 알림까지 Blocked 상태로 대기합니다.
+            xEventGroupWaitBits(frameQueues.captureEvents, K_NETWORK_READY_BIT | K_CAPTURE_STOP_BIT, pdFALSE,
+                                pdFALSE, portMAX_DELAY);
+            continue;
+        }
+        manager.SetAcquisitionEnabled(true);
+
+        while (xQueueReceive(frameQueues.returnedFrames, &returnedFrame, 0) == pdTRUE)
+        {
+            releaseReturnedFrame(returnedFrame);
+        }
+        if (CheckStopRequested())
+        {
+            break;
+        }
+        if (!manager.CanAcquireFrame())
+        {
+            // 버퍼가 모두 송신 측에 있으면 반환을 기다린 뒤 네트워크 상태부터 다시 확인합니다.
+            if (xQueueReceive(frameQueues.returnedFrames, &returnedFrame, pdMS_TO_TICKS(100)) == pdTRUE)
+            {
+                releaseReturnedFrame(returnedFrame);
+            }
+            continue;
+        }
+
         Frame frame{};
         const esp_err_t result = manager.AcquireFrame(frame);
         if (result == ESP_OK)
@@ -82,43 +124,12 @@ void KCameraTask::Run()
         // 프레임을 먼저 전달한 뒤 주기적인 조도 측정을 처리합니다.
         if (lightSampleDue.exchange(false))
             manager.SampleAmbientLight();
-        Frame returnedFrame{};
-        while (xQueueReceive(this->frameQueues.returnedFrames, &returnedFrame, 0) == pdTRUE)
-        {
-            releaseReturnedFrame(returnedFrame);
-        }
-
-        if (CheckStopRequested())
-        {
-            break;
-        }
-        if (!(xEventGroupGetBits(frameQueues.captureEvents) & K_NETWORK_READY_BIT))
-        {
-            // 송신 중인 버퍼를 모두 회수한 뒤 재연결 또는 종료 알림까지 Blocked 상태로 대기합니다.
-            if (manager.HasAcquiredFrame())
-            {
-                if (xQueueReceive(frameQueues.returnedFrames, &returnedFrame, pdMS_TO_TICKS(100)) == pdTRUE)
-                    releaseReturnedFrame(returnedFrame);
-            }
-            else
-                xEventGroupWaitBits(frameQueues.captureEvents, K_NETWORK_READY_BIT | K_CAPTURE_STOP_BIT, pdFALSE,
-                                    pdFALSE, portMAX_DELAY);
-            continue;
-        }
-        if (!manager.CanAcquireFrame())
-        {
-            // 두 버퍼가 모두 전달된 동안에는 반환을 기다리며 Blocked 상태로 대기합니다.
-            if (xQueueReceive(this->frameQueues.returnedFrames, &returnedFrame, pdMS_TO_TICKS(100)) == pdTRUE)
-            {
-                releaseReturnedFrame(returnedFrame);
-            }
-            continue;
-        }
 
         // 기존 캡처 간격을 유지합니다. 촬영 주기 변경은 별도로 조정할 수 있습니다.
         vTaskDelay(pdMS_TO_TICKS(16));
     }
 
+    manager.SetAcquisitionEnabled(false);
     if (lightTimer)
         xTimerDelete(lightTimer, portMAX_DELAY);
     manager.StopNightVision();
