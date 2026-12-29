@@ -14,3 +14,6 @@ CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
 # 패닉 시 GDB 대기 대신 백트레이스 출력 후 리부트
 # CONFIG_ESP_SYSTEM_PANIC_GDBSTUB is not set
 CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
+
+# 실제 절전 운용에서는 USB 연결 여부에 관계없이 자동 Light-sleep을 허용합니다.
+CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=n

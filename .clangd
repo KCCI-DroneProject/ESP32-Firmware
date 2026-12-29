@@ -1,5 +1,5 @@
 CompileFlags:
-  CompilationDatabase: build/
+  CompilationDatabase: build/Debug/
   # Ignore GCC-only options when parsing ESP-IDF build commands with clangd.
   Remove:
     - -fno-shrink-wrap

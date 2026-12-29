@@ -10,6 +10,7 @@
 #include "KSingleton.h"
 
 #include "esp_err.h"
+#include "esp_pm.h"
 /* KCameraTask 하나에서 순차적으로 호출합니다. 드라이버를 외부에서 해제하지 않습니다. */
 struct FrameMetadata
 {
@@ -49,9 +50,12 @@ class KCameraManager final : public KSingleton<KCameraManager>
     bool CanAcquireFrame() const;
     // Camera Task에서만 변경합니다. 획득을 중지한 동안에도 ReleaseFrame은 가능합니다.
     void SetAcquisitionEnabled(bool enabled);
+    esp_err_t SuspendCapture();
+    esp_err_t ResumeCapture();
 
   private:
     K_DECLARE_SINGLETON(KCameraManager);
+    esp_err_t DeinitPowerLock();
 
     esp_err_t ValidateConfig(const camera_config_t &config) const;
     esp_err_t ValidateFrame(const camera_fb_t &frame) const;
@@ -64,6 +68,10 @@ class KCameraManager final : public KSingleton<KCameraManager>
     unsigned consecutiveSamples = 0;
     bool isInitialized = false;
     bool isAcquisitionEnabled = false;
+    bool isCaptureSuspended = false;
+    bool isCaptureLockHeld = false;
+    esp_pm_lock_handle_t capturePowerLock = nullptr;
+    std::size_t framesToDiscard = 0;
     camera_config_t config{};
     struct AcquiredFrame
     {

@@ -52,6 +52,7 @@ void KCameraTask::Run()
         KLOG_WARN("automatic night vision unavailable: %s", esp_err_to_name(lightResult));
         manager.StopNightVision();
     }
+    bool isLightTimerRunning = lightTimer != nullptr && lightResult == ESP_OK;
 
     const auto releaseReturnedFrame = [&manager](Frame &frame)
     {
@@ -83,10 +84,41 @@ void KCameraTask::Run()
                 break;
             }
 
+            if (isLightTimerRunning)
+            {
+                if (xTimerStop(lightTimer, portMAX_DELAY) != pdPASS)
+                {
+                    KLOG_ERROR("failed to stop light timer");
+                    break;
+                }
+                isLightTimerRunning = false;
+            }
+            const esp_err_t suspendResult = manager.SuspendCapture();
+            if (suspendResult != ESP_OK)
+            {
+                KLOG_ERROR("failed to suspend capture: %s", esp_err_to_name(suspendResult));
+                break;
+            }
             // 버퍼 회수 후 재연결 또는 종료 알림까지 Blocked 상태로 대기합니다.
             xEventGroupWaitBits(frameQueues.captureEvents, K_NETWORK_READY_BIT | K_CAPTURE_STOP_BIT, pdFALSE,
                                 pdFALSE, portMAX_DELAY);
             continue;
+        }
+        const esp_err_t resumeResult = manager.ResumeCapture();
+        if (resumeResult != ESP_OK)
+        {
+            KLOG_ERROR("failed to resume capture: %s", esp_err_to_name(resumeResult));
+            break;
+        }
+        if (lightTimer != nullptr && lightResult == ESP_OK && !isLightTimerRunning)
+        {
+            lightSampleDue.store(false);
+            if (xTimerStart(lightTimer, portMAX_DELAY) != pdPASS)
+            {
+                KLOG_ERROR("failed to restart light timer");
+                break;
+            }
+            isLightTimerRunning = true;
         }
         manager.SetAcquisitionEnabled(true);
 

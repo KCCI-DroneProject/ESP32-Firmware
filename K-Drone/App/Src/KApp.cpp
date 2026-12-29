@@ -4,11 +4,22 @@
 #include "KDefine.h"
 #include "KNetworkManager.h"
 #include "driver/gpio.h"
+#include "esp_pm.h"
 #include "freertos/task.h"
 #include <unistd.h>
 
 namespace KDrone
 {
+esp_err_t KApp::InitializePowerManagement()
+{
+    esp_pm_config_t config{};
+    // 촬영 성능을 유지하고, 유휴 시간에는 Tickless Idle이 자동 절전을 결정합니다.
+    config.max_freq_mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+    config.min_freq_mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+    config.light_sleep_enable = true;
+    return esp_pm_configure(&config);
+}
+
 esp_err_t KApp::InitializeTokayPower()
 {
     constexpr gpio_num_t K_POWER_ENABLE_PIN = GPIO_NUM_14;
@@ -32,6 +43,9 @@ esp_err_t KApp::Init()
     if (frameQueues.readyFrames || frameQueues.returnedFrames || frameQueues.captureEvents)
         return ESP_ERR_INVALID_STATE;
     auto result = InitializeTokayPower();
+    if (result != ESP_OK)
+        return result;
+    result = InitializePowerManagement();
     if (result != ESP_OK)
         return result;
 
@@ -80,7 +94,11 @@ esp_err_t KApp::Run()
         while (read(STDIN_FILENO, &c, 1) == 1)
             cmd.ProcessChar(c);
         KCmd::Update();
-        vTaskDelay(pdMS_TO_TICKS(K_CMD_POLL_INTERVAL_MS));
+        // 단절 중에는 CLI 폴링도 줄여 연속 유휴 시간을 확보합니다.
+        const bool isNetworkReady =
+            (xEventGroupGetBits(frameQueues.captureEvents) & K_NETWORK_READY_BIT) != 0;
+        const TickType_t pollInterval = pdMS_TO_TICKS(isNetworkReady ? K_CMD_POLL_INTERVAL_MS : 1000);
+        vTaskDelay(pollInterval);
     }
     return ESP_OK;
 }

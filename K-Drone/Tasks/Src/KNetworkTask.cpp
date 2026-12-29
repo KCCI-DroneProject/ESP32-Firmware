@@ -168,7 +168,9 @@ void KNetworkTask::Run()
     {
         // 프레임이 도착하면 송신과 버퍼 반환을 먼저 처리합니다.
         Frame frame{};
-        if (xQueueReceive(frameQueues.readyFrames, &frame, pdMS_TO_TICKS(100)) == pdTRUE)
+        // 단절 중에는 최대 1초씩 Blocked 상태로 대기하고, 기존 5초 주기로 연결을 재시도합니다.
+        const TickType_t receiveTimeout = pdMS_TO_TICKS(manager.IsUDPReady() ? 100 : 1000);
+        if (xQueueReceive(frameQueues.readyFrames, &frame, receiveTimeout) == pdTRUE)
         {
             if (!CheckStopRequested() && manager.IsUDPReady())
             {
@@ -219,9 +221,15 @@ void KNetworkTask::Run()
             if (now - lastUDPAttempt >= pdMS_TO_TICKS(1000))
             {
                 lastUDPAttempt = now;
-                manager.UDPDeinit();
+                const esp_err_t cleanupResult = manager.UDPDeinit();
+                if (cleanupResult != ESP_OK)
+                    KLOG_WARN("UDP cleanup failed: %s", esp_err_to_name(cleanupResult));
                 if (manager.IsIPReady())
-                    manager.UDPInit(K_UDP_SERVER_IP, K_UDP_SERVER_PORT);
+                {
+                    const esp_err_t result = manager.UDPInit(K_UDP_SERVER_IP, K_UDP_SERVER_PORT);
+                    if (result != ESP_OK)
+                        KLOG_WARN("UDP initialization failed: %s", esp_err_to_name(result));
+                }
             }
         }
         // UDP가 준비되면 K_NETWORK_READY_BIT를 설정하여 대기 중인 Camera Task가 촬영을 재개하게 합니다.
