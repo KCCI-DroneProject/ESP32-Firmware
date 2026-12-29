@@ -20,7 +20,7 @@ kdronePipeline(
     debug: idfBuild('build-debug', 'sdkconfig.defaults'),
     // sdkconfig.release를 공통 설정 위에 겹쳐 -O2, WARN 로그, 패닉 시 리부트로 빌드한다.
     release: idfBuild('build-release', 'sdkconfig.defaults;sdkconfig.release'),
-    artifacts: ['build-debug', 'build-release'].collect { dir ->
+    upload: ['build-debug', 'build-release'].collect { dir ->
         "${dir}/*.bin,${dir}/*.elf,${dir}/bootloader/bootloader.bin," +
         "${dir}/partition_table/partition-table.bin,${dir}/flasher_args.json"
     }.join(','),
