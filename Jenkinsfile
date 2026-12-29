@@ -20,9 +20,11 @@ kdronePipeline(
     debug: idfBuild('build/Debug', 'sdkconfig.defaults'),
     // sdkconfig.release를 공통 설정 위에 겹쳐 -O2, WARN 로그, 패닉 시 리부트로 빌드한다.
     release: idfBuild('build/Release', 'sdkconfig.defaults;sdkconfig.release'),
-    // Debug는 컴파일만 확인하고 올리지 않는다.
+    // 정기 빌드처럼 Debug를 빌드하지 않으면 Release만 올라간다.
     upload: 'build/Release/*.bin,build/Release/*.elf,build/Release/bootloader/bootloader.bin,' +
-        'build/Release/partition_table/partition-table.bin,build/Release/flasher_args.json',
+        'build/Release/partition_table/partition-table.bin,build/Release/flasher_args.json,' +
+        'build/Debug/*.bin,build/Debug/*.elf,build/Debug/bootloader/bootloader.bin,' +
+        'build/Debug/partition_table/partition-table.bin,build/Debug/flasher_args.json',
     // ESP-IDF 자체(/opt/esp)의 경고는 우리가 고칠 수 없으니 뺀다.
     warningExcludes: ['/opt/esp/.*']
 )
