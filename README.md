@@ -50,16 +50,16 @@ ESP-IDF v5.5.6 환경(ESP-IDF PowerShell 등)에서 실행합니다.
 
 ```sh
 # debug
-idf.py -B build-debug -D IDF_TARGET=esp32s3 -D SDKCONFIG=build-debug/sdkconfig -D SDKCONFIG_DEFAULTS=sdkconfig.defaults build
+idf.py -B build/Debug -D IDF_TARGET=esp32s3 -D SDKCONFIG=build/Debug/sdkconfig -D SDKCONFIG_DEFAULTS=sdkconfig.defaults build
 
 # release: -O2, 경고 이상 로그만 출력, 패닉 시 재시작
-idf.py -B build-release -D IDF_TARGET=esp32s3 -D SDKCONFIG=build-release/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.release" build
+idf.py -B build/Release -D IDF_TARGET=esp32s3 -D SDKCONFIG=build/Release/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.release" build
 ```
 
 빌드한 뒤 보드에 올리고 로그를 봅니다. 포트는 환경에 맞게 바꿉니다. 모니터는 `Ctrl+]`로 끝냅니다.
 
 ```sh
-idf.py -B build-debug -p COM9 flash monitor
+idf.py -B build/Debug -p COM9 flash monitor
 ```
 
 - VS Code에서는 ESP-IDF 확장에서 v5.5.6을 선택한 뒤 빌드합니다. CMake Tools로는 빌드할 수 없습니다.

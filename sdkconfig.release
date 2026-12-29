@@ -1,5 +1,5 @@
 # Release 빌드 전용 설정. sdkconfig.defaults 위에 겹쳐서 적용됩니다.
-# 사용: idf.py -B build-release -D SDKCONFIG=build-release/sdkconfig -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.release" build
+# 사용: idf.py -B build/Release -D SDKCONFIG=build/Release/sdkconfig -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.release" build
 
 # 속도 최적화 (-O2)
 CONFIG_COMPILER_OPTIMIZATION_PERF=y

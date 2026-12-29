@@ -3,9 +3,9 @@
     "build": {
       "compileArgs": [],
       "ninjaArgs": [],
-      "buildDirectoryPath": "${workspaceFolder}/build-debug",
+      "buildDirectoryPath": "${workspaceFolder}/build/Debug",
       "sdkconfigDefaults": ["${workspaceFolder}/sdkconfig.defaults"],
-      "sdkconfigFilePath": "${workspaceFolder}/build-debug/sdkconfig"
+      "sdkconfigFilePath": "${workspaceFolder}/build/Debug/sdkconfig"
     },
     "idfTarget": "esp32s3"
   },
@@ -13,12 +13,12 @@
     "build": {
       "compileArgs": [],
       "ninjaArgs": [],
-      "buildDirectoryPath": "${workspaceFolder}/build-release",
+      "buildDirectoryPath": "${workspaceFolder}/build/Release",
       "sdkconfigDefaults": [
         "${workspaceFolder}/sdkconfig.defaults",
         "${workspaceFolder}/sdkconfig.release"
       ],
-      "sdkconfigFilePath": "${workspaceFolder}/build-release/sdkconfig"
+      "sdkconfigFilePath": "${workspaceFolder}/build/Release/sdkconfig"
     },
     "idfTarget": "esp32s3"
   }

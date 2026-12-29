@@ -119,8 +119,8 @@ class KBatteryManager final : public KSingleton<KBatteryManager>
 ESP-IDF 환경(ESP-IDF PowerShell 등)에서 실행한다.
 
 ```
-idf.py -B build-debug -D IDF_TARGET=esp32s3 -D SDKCONFIG=build-debug/sdkconfig -D SDKCONFIG_DEFAULTS=sdkconfig.defaults build
-idf.py -B build-release -D IDF_TARGET=esp32s3 -D SDKCONFIG=build-release/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.release" build
+idf.py -B build/Debug -D IDF_TARGET=esp32s3 -D SDKCONFIG=build/Debug/sdkconfig -D SDKCONFIG_DEFAULTS=sdkconfig.defaults build
+idf.py -B build/Release -D IDF_TARGET=esp32s3 -D SDKCONFIG=build/Release/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.release" build
 ```
 
 - 코드를 바꾸면 debug를 빌드하고, `sdkconfig*`를 바꾸면 release도 빌드한다. 새 경고를 남기지 않는다. 문서만 바꾼 경우 생략해도 된다.
