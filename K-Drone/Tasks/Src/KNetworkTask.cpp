@@ -218,18 +218,14 @@ void KNetworkTask::Run()
                 if (result != ESP_OK)
                     KLOG_WARN("wifi connect request failed: %s", esp_err_to_name(result));
             }
-            if (now - lastUDPAttempt >= pdMS_TO_TICKS(1000))
+            // 최초 소켓 생성 실패만 재시도합니다. 재연결 시에는 기존 FD와 목적지를 사용합니다.
+            if (!manager.HasUDPSocket() && manager.IsIPReady() &&
+                now - lastUDPAttempt >= pdMS_TO_TICKS(1000))
             {
                 lastUDPAttempt = now;
-                const esp_err_t cleanupResult = manager.UDPDeinit();
-                if (cleanupResult != ESP_OK)
-                    KLOG_WARN("UDP cleanup failed: %s", esp_err_to_name(cleanupResult));
-                if (manager.IsIPReady())
-                {
-                    const esp_err_t result = manager.UDPInit(K_UDP_SERVER_IP, K_UDP_SERVER_PORT);
-                    if (result != ESP_OK)
-                        KLOG_WARN("UDP initialization failed: %s", esp_err_to_name(result));
-                }
+                const esp_err_t result = manager.UDPInit(K_UDP_SERVER_IP, K_UDP_SERVER_PORT);
+                if (result != ESP_OK)
+                    KLOG_WARN("UDP initialization failed: %s", esp_err_to_name(result));
             }
         }
         // UDP가 준비되면 K_NETWORK_READY_BIT를 설정하여 대기 중인 Camera Task가 촬영을 재개하게 합니다.

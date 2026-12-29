@@ -32,7 +32,9 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
     esp_err_t UDPInit(const char *serverIp, std::uint16_t serverPort);
     esp_err_t Send(const std::uint8_t *data, std::size_t size);
     esp_err_t UDPDeinit();
-    bool IsUDPReady() const { return IsIPReady() && udpSocket >= 0; }
+    // 소켓 수명과 IP 연결 상태를 구분합니다. Wi-Fi 단절 중에도 소켓은 유지합니다.
+    bool HasUDPSocket() const { return udpSocket >= 0; }
+    bool IsUDPReady() const { return IsIPReady() && HasUDPSocket(); }
 
   private:
     K_DECLARE_SINGLETON(KNetworkManager);
