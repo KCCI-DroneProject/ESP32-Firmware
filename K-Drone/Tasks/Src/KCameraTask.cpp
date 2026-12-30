@@ -5,7 +5,6 @@
 #include "freertos/projdefs.h"
 #include "freertos/task.h"
 #include "freertos/timers.h"
-#include <cinttypes>
 
 using namespace KDrone;
 

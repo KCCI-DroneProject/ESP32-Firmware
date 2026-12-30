@@ -1,7 +1,5 @@
 #pragma once
 
-#include <type_traits>
-
 #include "KCameraManager.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"

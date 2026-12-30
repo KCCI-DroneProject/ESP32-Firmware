@@ -60,6 +60,7 @@
 - 값이 변하지 않는 변수와 매개변수, 멤버를 바꾸지 않는 멤버 함수에는 `const`를 붙인다.
 - 컴파일 타임에 정해지는 값과 함수는 `constexpr`로 만든다.
 - 헤더에는 그 헤더가 직접 쓰는 헤더만 include하고, 나머지는 소스 파일에서 include한다. 포인터·참조만 쓰면 전방 선언을 활용한다. (상호 참조 방지)
+- C++ 표준 헤더와 `<unistd.h>`는 예외로, 각 파일에서 include하지 않고 `CMakeLists.txt`의 `target_precompile_headers`(PCH)에 등록한다. 더 이상 쓰지 않는 헤더는 여기서 지운다.
 - 부모 클래스에는 `virtual` 소멸자를, 상속하지 않을 클래스에는 `final`을, 재정의 함수에는 `override`를 붙인다.
 - 복사 생성자·복사 대입이 필요 없으면 `= delete`로 삭제한다.
 - 상황에 맞는 애트리뷰트를 쓴다. (`[[nodiscard]]`, `[[maybe_unused]]`, `[[fallthrough]]` 등)

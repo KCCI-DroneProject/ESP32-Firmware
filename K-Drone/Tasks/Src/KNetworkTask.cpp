@@ -3,9 +3,6 @@
 
 #include "KLogger.h"
 #include "freertos/task.h"
-#include <algorithm>
-#include <cinttypes>
-#include <cstring>
 
 namespace
 {

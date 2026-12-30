@@ -5,9 +5,6 @@
 #include "lwip/inet.h"
 #include "nvs_flash.h"
 
-#include <cerrno>
-#include <cstring>
-
 namespace KDrone
 {
 KNetworkManager::~KNetworkManager()

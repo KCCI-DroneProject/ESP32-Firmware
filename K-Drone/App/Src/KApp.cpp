@@ -6,7 +6,6 @@
 #include "driver/gpio.h"
 #include "esp_pm.h"
 #include "freertos/task.h"
-#include <unistd.h>
 
 namespace KDrone
 {

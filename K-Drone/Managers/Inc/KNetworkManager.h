@@ -1,9 +1,5 @@
 #pragma once
 
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-
 #include "KSingleton.h"
 #include "esp_err.h"
 #include "esp_event.h"
