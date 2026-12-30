@@ -1,7 +1,12 @@
 #include "KCameraManager.h"
+#include "KLightSensor.h"
+#include "KIrControl.h"
 
 #include "KLogger.h"
 #include "esp_timer.h"
+// cam_hal.h의 TickType_t 선언에 필요합니다.
+#include "freertos/FreeRTOS.h" // IWYU pragma: keep
+#include "cam_hal.h"
 using namespace KDrone;
 
 namespace
@@ -60,7 +65,7 @@ KCameraManager::~KCameraManager()
 
 esp_err_t KCameraManager::Init()
 {
-    if (isInitialized || esp_camera_sensor_get() != nullptr)
+    if (isInitialized || capturePowerLock != nullptr || esp_camera_sensor_get() != nullptr)
     {
         KLOG_ERROR("failed to get esp camera sensor. Or camera is running already");
         return ESP_ERR_INVALID_STATE;
@@ -73,17 +78,37 @@ esp_err_t KCameraManager::Init()
         return err;
     }
 
-    // 실제 드라이버 초기화가 성공한 경우에만 초기화 상태로 전환한다.
-
+    // DMA 구동 중에는 자동 절전에 들어가지 않도록 초기화 전부터 잠급니다.
+    err = esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "camera_capture", &capturePowerLock);
+    if (err != ESP_OK)
+        return err;
+    err = esp_pm_lock_acquire(capturePowerLock);
+    if (err == ESP_OK)
+    {
+        isCaptureLockHeld = true;
+    }
+    else
+    {
+        const esp_err_t cleanupResult = DeinitPowerLock();
+        if (cleanupResult != ESP_OK)
+            KLOG_ERROR("camera power lock cleanup failed: %s", esp_err_to_name(cleanupResult));
+        return err;
+    }
     err = esp_camera_init(&config);
     if (err != ESP_OK)
     {
         KLOG_ERROR("Camera initialization failed: %s", esp_err_to_name(err));
+        const esp_err_t cleanupResult = DeinitPowerLock();
+        if (cleanupResult != ESP_OK)
+            KLOG_ERROR("camera power lock cleanup failed: %s", esp_err_to_name(cleanupResult));
         return err;
     }
 
     this->config = config;
     isInitialized = true;
+    isAcquisitionEnabled = true;
+    isCaptureSuspended = false;
+    framesToDiscard = 0;
     nextFrameId = 0;
     acquiredFrames = {};
     return ESP_OK;
@@ -93,7 +118,7 @@ esp_err_t KCameraManager::Deinit()
 {
     if (!isInitialized)
     {
-        return ESP_OK;
+        return DeinitPowerLock();
     }
     if (HasAcquiredFrame())
     {
@@ -103,8 +128,12 @@ esp_err_t KCameraManager::Deinit()
     if (err == ESP_OK)
     {
         isInitialized = false;
+        isAcquisitionEnabled = false;
+        isCaptureSuspended = false;
+        framesToDiscard = 0;
         config = {};
         nextFrameId = 0;
+        return DeinitPowerLock();
     }
     return err;
 }
@@ -115,6 +144,15 @@ esp_err_t KCameraManager::AcquireFrame(Frame &outFrame)
     if (!CanAcquireFrame())
     {
         return ESP_ERR_INVALID_STATE;
+    }
+    // 재개 직후 큐에 남은 정지 이전 프레임과 수신 중단 프레임을 건너뜁니다.
+    while (framesToDiscard > 0)
+    {
+        camera_fb_t *staleFrame = esp_camera_fb_get();
+        if (staleFrame == nullptr)
+            return ESP_FAIL;
+        esp_camera_fb_return(staleFrame);
+        --framesToDiscard;
     }
     camera_fb_t *frame = esp_camera_fb_get();
     if (frame == nullptr)
@@ -175,7 +213,7 @@ bool KCameraManager::HasAcquiredFrame() const
 
 bool KCameraManager::CanAcquireFrame() const
 {
-    if (!isInitialized)
+    if (!isInitialized || !isAcquisitionEnabled)
     {
         return false;
     }
@@ -188,6 +226,74 @@ bool KCameraManager::CanAcquireFrame() const
         }
     }
     return count < config.fb_count;
+}
+
+void KCameraManager::SetAcquisitionEnabled(bool enabled)
+{
+    const bool canEnable = isInitialized && enabled;
+    if (isAcquisitionEnabled != canEnable)
+    {
+        isAcquisitionEnabled = canEnable;
+        KLOG_INFO("frame acquisition %s", canEnable ? "resumed" : "paused");
+    }
+}
+
+esp_err_t KCameraManager::SuspendCapture()
+{
+    if (!isInitialized || isAcquisitionEnabled || HasAcquiredFrame())
+        return ESP_ERR_INVALID_STATE;
+    if (!isCaptureSuspended)
+    {
+        cam_stop();
+        isCaptureSuspended = true;
+    }
+    if (isCaptureLockHeld)
+    {
+        const esp_err_t result = esp_pm_lock_release(capturePowerLock);
+        if (result != ESP_OK)
+            return result;
+        isCaptureLockHeld = false;
+        KLOG_INFO("camera DMA paused; automatic light-sleep allowed");
+    }
+    return ESP_OK;
+}
+
+esp_err_t KCameraManager::ResumeCapture()
+{
+    if (!isInitialized)
+        return ESP_ERR_INVALID_STATE;
+    if (!isCaptureLockHeld)
+    {
+        const esp_err_t result = esp_pm_lock_acquire(capturePowerLock);
+        if (result != ESP_OK)
+            return result;
+        isCaptureLockHeld = true;
+    }
+    if (isCaptureSuspended)
+    {
+        cam_start();
+        isCaptureSuspended = false;
+        framesToDiscard = config.fb_count;
+        KLOG_INFO("camera DMA resumed; automatic light-sleep blocked during capture");
+    }
+    return ESP_OK;
+}
+
+esp_err_t KCameraManager::DeinitPowerLock()
+{
+    if (capturePowerLock == nullptr)
+        return ESP_OK;
+    if (isCaptureLockHeld)
+    {
+        const esp_err_t result = esp_pm_lock_release(capturePowerLock);
+        if (result != ESP_OK)
+            return result;
+        isCaptureLockHeld = false;
+    }
+    const esp_err_t result = esp_pm_lock_delete(capturePowerLock);
+    if (result == ESP_OK)
+        capturePowerLock = nullptr;
+    return result;
 }
 
 esp_err_t KCameraManager::ValidateConfig(const camera_config_t &config) const
@@ -245,9 +351,9 @@ FrameMetadata KCameraManager::CreateMetadata(const camera_fb_t &frame, std::uint
 
 esp_err_t KCameraManager::InitializeNightVision()
 {
-    auto result = irControl.Initialize();
+    auto result = KIrControl::Initialize();
     if (result == ESP_OK)
-        result = lightSensor.Initialize();
+        result = KLightSensor::Initialize();
     if (result != ESP_OK)
     {
         StopNightVision();
@@ -261,7 +367,7 @@ esp_err_t KCameraManager::InitializeNightVision()
 void KCameraManager::SampleAmbientLight()
 {
     float lux = 0;
-    if (lightSensor.ReadLux(lux) != ESP_OK)
+    if (KLightSensor::ReadLux(lux) != ESP_OK)
     {
         consecutiveSamples = 0;
         return;
@@ -273,7 +379,7 @@ void KCameraManager::SampleAmbientLight()
     if (consecutiveSamples < 2)
         return;
     consecutiveSamples = 0;
-    if (irControl.SetNightMode(!nightMode) == ESP_OK)
+    if (KIrControl::SetNightMode(!nightMode) == ESP_OK)
     {
         nightMode = !nightMode;
         KLOG_INFO("%s mode at %.1f lux", nightMode ? "night" : "day", lux);
@@ -282,6 +388,6 @@ void KCameraManager::SampleAmbientLight()
 
 void KCameraManager::StopNightVision()
 {
-    irControl.Deinitialize();
-    lightSensor.Deinitialize();
+    KIrControl::Deinitialize();
+    KLightSensor::Deinitialize();
 }

@@ -18,6 +18,7 @@ class KApp final
 
   private:
     esp_err_t InitializeTokayPower();
+    esp_err_t InitializePowerManagement();
 
     KCameraTask cameraTask;
     KNetworkTask networkTask;

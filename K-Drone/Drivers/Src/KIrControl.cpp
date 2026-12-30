@@ -16,13 +16,13 @@ esp_err_t KIrControl::Initialize()
     const auto result = gpio_config(&pins);
     if (result != ESP_OK)
         return result;
-    initialized = true;
-    return SetNightMode(false);
+    isInitialized = true;
+    return KIrControl::SetNightMode(false);
 }
 
 esp_err_t KIrControl::SetNightMode(bool night)
 {
-    if (!initialized)
+    if (!isInitialized)
         return ESP_ERR_INVALID_STATE;
     // night=true는 야간 모드, false는 주간 모드를 요청합니다.
     // 먼저 IR LED(GPIO46)를 꺼서 필터 전환 중에는 적외선을 비추지 않습니다.
@@ -44,8 +44,8 @@ esp_err_t KIrControl::SetNightMode(bool night)
 
 void KIrControl::Deinitialize()
 {
-    if (initialized)
-        SetNightMode(false);
-    initialized = false;
+    if (isInitialized)
+        KIrControl::SetNightMode(false);
+    isInitialized = false;
 }
 }

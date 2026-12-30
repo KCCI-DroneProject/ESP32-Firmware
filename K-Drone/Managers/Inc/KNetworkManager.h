@@ -22,7 +22,8 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
 
     esp_err_t Init() override;
     esp_err_t Deinit() override;
-    esp_err_t WIFIConnect();
+    // 널 종료 문자열을 복사해 드라이버에 설정한 뒤 비동기 연결을 요청합니다.
+    esp_err_t WIFIConnect(const char ssid[], const char password[]);
     esp_err_t WIFIDisconnect();
     bool IsWIFIConnected() const { return wifiConnected.load(); }
     bool IsIPReady() const { return wifiConnected.load() && ipReady.load(); }
@@ -32,7 +33,9 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
     esp_err_t UDPInit(const char *serverIp, std::uint16_t serverPort);
     esp_err_t Send(const std::uint8_t *data, std::size_t size);
     esp_err_t UDPDeinit();
-    bool IsUDPReady() const { return IsIPReady() && udpSocket >= 0; }
+    // 소켓 수명과 IP 연결 상태를 구분합니다. Wi-Fi 단절 중에도 소켓은 유지합니다.
+    bool HasUDPSocket() const { return udpSocket >= 0; }
+    bool IsUDPReady() const { return IsIPReady() && HasUDPSocket(); }
 
   private:
     K_DECLARE_SINGLETON(KNetworkManager);

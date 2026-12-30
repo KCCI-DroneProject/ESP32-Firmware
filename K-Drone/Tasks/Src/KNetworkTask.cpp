@@ -9,6 +9,8 @@
 
 namespace
 {
+const char *K_WIFI_SSID = "kcci603";
+const char *K_WIFI_PASSWORD = "@kcci603!";
 constexpr const char *K_UDP_SERVER_IP = "10.10.16.172";
 constexpr std::uint16_t K_UDP_SERVER_PORT = 9900;
 // 진행 중인 연결 시도와 겹치지 않도록 여유를 둔 간격입니다.
@@ -164,7 +166,9 @@ void KNetworkTask::Run()
     {
         // 프레임이 도착하면 송신과 버퍼 반환을 먼저 처리합니다.
         Frame frame{};
-        if (xQueueReceive(frameQueues.readyFrames, &frame, pdMS_TO_TICKS(100)) == pdTRUE)
+        // 단절 중에는 최대 1초씩 Blocked 상태로 대기하고, 기존 5초 주기로 연결을 재시도합니다.
+        const TickType_t receiveTimeout = pdMS_TO_TICKS(manager.IsUDPReady() ? 100 : 1000);
+        if (xQueueReceive(frameQueues.readyFrames, &frame, receiveTimeout) == pdTRUE)
         {
             if (!CheckStopRequested() && manager.IsUDPReady())
             {
@@ -186,16 +190,18 @@ void KNetworkTask::Run()
             if (!manager.IsWIFIConnected() && now - lastWIFIAttempt >= K_WIFI_RETRY_INTERVAL)
             {
                 lastWIFIAttempt = now;
-                const esp_err_t result = manager.WIFIConnect();
+                const esp_err_t result = manager.WIFIConnect(K_WIFI_SSID, K_WIFI_PASSWORD);
                 if (result != ESP_OK)
                     KLOG_WARN("wifi connect request failed: %s", esp_err_to_name(result));
             }
-            if (now - lastUDPAttempt >= pdMS_TO_TICKS(1000))
+            // 최초 소켓 생성 실패만 재시도합니다. 재연결 시에는 기존 FD와 목적지를 사용합니다.
+            if (!manager.HasUDPSocket() && manager.IsIPReady() &&
+                now - lastUDPAttempt >= pdMS_TO_TICKS(1000))
             {
                 lastUDPAttempt = now;
-                manager.UDPDeinit();
-                if (manager.IsIPReady())
-                    manager.UDPInit(K_UDP_SERVER_IP, K_UDP_SERVER_PORT);
+                const esp_err_t result = manager.UDPInit(K_UDP_SERVER_IP, K_UDP_SERVER_PORT);
+                if (result != ESP_OK)
+                    KLOG_WARN("UDP initialization failed: %s", esp_err_to_name(result));
             }
         }
         // UDP가 준비되면 K_NETWORK_READY_BIT를 설정하여 대기 중인 Camera Task가 촬영을 재개하게 합니다.
