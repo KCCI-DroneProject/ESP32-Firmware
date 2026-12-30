@@ -5,8 +5,6 @@
 #include <cstdint>
 
 #include "esp_camera.h"
-#include "KLightSensor.h"
-#include "KIrControl.h"
 #include "KSingleton.h"
 
 #include "esp_err.h"
@@ -62,8 +60,6 @@ class KCameraManager final : public KSingleton<KCameraManager>
     FrameMetadata CreateMetadata(const camera_fb_t &frame, std::uint32_t frameId, std::int64_t acquiredAtUs) const;
 
   private:
-    KLightSensor lightSensor;
-    KIrControl irControl;
     bool nightMode = false;
     unsigned consecutiveSamples = 0;
     bool isInitialized = false;

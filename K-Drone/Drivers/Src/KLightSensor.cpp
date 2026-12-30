@@ -1,9 +1,9 @@
 #include "KLightSensor.h"
 #include "sdkconfig.h"
 
-namespace
+namespace KDrone
 {
-float VisibleLux(uint16_t ch0, uint16_t ch1)
+float KLightSensor::VisibleLux(std::uint16_t ch0, std::uint16_t ch1)
 {
     if (ch0 + ch1 == 0)
         return 0;
@@ -17,9 +17,7 @@ float VisibleLux(uint16_t ch0, uint16_t ch1)
         return 0.5926f * ch0 + 0.1185f * ch1;
     return 0;
 }
-}
-namespace KDrone
-{
+
 esp_err_t KLightSensor::Initialize()
 {
     if (lightSensor)
@@ -47,7 +45,7 @@ esp_err_t KLightSensor::Initialize()
     if (result == ESP_OK)
         result = i2c_master_transmit(lightSensor, active, sizeof(active), 20);
     if (result != ESP_OK)
-        Deinitialize();
+        KLightSensor::Deinitialize();
     return result;
 }
 
@@ -70,7 +68,7 @@ esp_err_t KLightSensor::ReadLux(float &lux)
     {
         return result;
     }
-    lux = VisibleLux(data[2] | (data[3] << 8), data[0] | (data[1] << 8));
+    lux = KLightSensor::VisibleLux(data[2] | (data[3] << 8), data[0] | (data[1] << 8));
     return ESP_OK;
 }
 

@@ -1,4 +1,6 @@
 #include "KCameraManager.h"
+#include "KLightSensor.h"
+#include "KIrControl.h"
 
 #include "KLogger.h"
 #include "esp_timer.h"
@@ -349,9 +351,9 @@ FrameMetadata KCameraManager::CreateMetadata(const camera_fb_t &frame, std::uint
 
 esp_err_t KCameraManager::InitializeNightVision()
 {
-    auto result = irControl.Initialize();
+    auto result = KIrControl::Initialize();
     if (result == ESP_OK)
-        result = lightSensor.Initialize();
+        result = KLightSensor::Initialize();
     if (result != ESP_OK)
     {
         StopNightVision();
@@ -365,7 +367,7 @@ esp_err_t KCameraManager::InitializeNightVision()
 void KCameraManager::SampleAmbientLight()
 {
     float lux = 0;
-    if (lightSensor.ReadLux(lux) != ESP_OK)
+    if (KLightSensor::ReadLux(lux) != ESP_OK)
     {
         consecutiveSamples = 0;
         return;
@@ -377,7 +379,7 @@ void KCameraManager::SampleAmbientLight()
     if (consecutiveSamples < 2)
         return;
     consecutiveSamples = 0;
-    if (irControl.SetNightMode(!nightMode) == ESP_OK)
+    if (KIrControl::SetNightMode(!nightMode) == ESP_OK)
     {
         nightMode = !nightMode;
         KLOG_INFO("%s mode at %.1f lux", nightMode ? "night" : "day", lux);
@@ -386,6 +388,6 @@ void KCameraManager::SampleAmbientLight()
 
 void KCameraManager::StopNightVision()
 {
-    irControl.Deinitialize();
-    lightSensor.Deinitialize();
+    KIrControl::Deinitialize();
+    KLightSensor::Deinitialize();
 }

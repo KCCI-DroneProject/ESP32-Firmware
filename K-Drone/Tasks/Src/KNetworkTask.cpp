@@ -2,7 +2,6 @@
 #include "KNetworkManager.h"
 
 #include "KLogger.h"
-#include "KDefine.h"
 #include "freertos/task.h"
 #include <algorithm>
 #include <cinttypes>
@@ -16,7 +15,6 @@ constexpr const char *K_UDP_SERVER_IP = "10.10.16.172";
 constexpr std::uint16_t K_UDP_SERVER_PORT = 9900;
 // 진행 중인 연결 시도와 겹치지 않도록 여유를 둔 간격입니다.
 constexpr TickType_t K_WIFI_RETRY_INTERVAL = pdMS_TO_TICKS(5000);
-constexpr TickType_t K_WIFI_TEST_DISCONNECT_DELAY = pdMS_TO_TICKS(10000);
 } // namespace
 
 namespace KDrone
@@ -162,8 +160,6 @@ void KNetworkTask::Run()
     auto &manager = KNetworkManager::GetInstance();
     TickType_t lastUDPAttempt = xTaskGetTickCount();
     TickType_t lastWIFIAttempt = lastUDPAttempt - K_WIFI_RETRY_INTERVAL; // 첫 연결은 바로 시도합니다.
-    const TickType_t testStartedAt = lastUDPAttempt;
-    bool hasDisconnectTestRun = false;
     KLOG_INFO("network task started on core=%d", static_cast<int>(xPortGetCoreID()));
     // 카메라가 모든 프레임을 회수한 뒤에 종료를 요청해야 합니다. (순서는 KApp::Deinit이 보장)
     while (!CheckStopRequested())
@@ -182,28 +178,6 @@ void KNetworkTask::Run()
                               esp_err_to_name(result));
             }
             xQueueSend(frameQueues.returnedFrames, &frame, portMAX_DELAY);
-        }
-        // TODO: 카메라 대기·재개 검증이 끝나면 이 임시 단절 테스트를 제거합니다.
-        // Debug에서 Task 시작 10초 이후 연결 상태일 때 한 번만 실행합니다.
-        if constexpr (K_DEBUG)
-        {
-            const TickType_t now = xTaskGetTickCount();
-            if (!CheckStopRequested() && !hasDisconnectTestRun && manager.IsWIFIConnected() &&
-                now - testStartedAt >= K_WIFI_TEST_DISCONNECT_DELAY)
-            {
-                hasDisconnectTestRun = true;
-                const esp_err_t result = manager.WIFIDisconnect();
-                if (result == ESP_OK)
-                {
-                    // 기존 재연결 주기(5초) 동안 카메라의 대기 상태를 확인할 수 있게 합니다.
-                    lastWIFIAttempt = now;
-                    KLOG_WARN("test: wifi disconnect requested; reconnect attempt in 5 seconds");
-                }
-                else
-                {
-                    KLOG_WARN("test: wifi disconnect request failed: %s", esp_err_to_name(result));
-                }
-            }
         }
         // 수신 시간 초과 시에도 네트워크 복구와 카메라 대기 상태를 갱신합니다.
         if (!CheckStopRequested() && !manager.IsUDPReady())

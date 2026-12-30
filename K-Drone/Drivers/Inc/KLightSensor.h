@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "driver/i2c_master.h"
 #include "esp_err.h"
 
@@ -11,11 +12,12 @@ class KLightSensor final
     KLightSensor() = default;
     KLightSensor(const KLightSensor &) = delete;
     KLightSensor &operator=(const KLightSensor &) = delete;
-    esp_err_t Initialize();
-    esp_err_t ReadLux(float &lux);
-    void Deinitialize();
+    static esp_err_t Initialize();
+    static esp_err_t ReadLux(float &lux);
+    static void Deinitialize();
 
   private:
-    i2c_master_dev_handle_t lightSensor = nullptr;
+    static float VisibleLux(std::uint16_t ch0, std::uint16_t ch1);
+    inline static i2c_master_dev_handle_t lightSensor = nullptr;
 };
 }

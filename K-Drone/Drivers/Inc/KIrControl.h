@@ -7,11 +7,11 @@ namespace KDrone
 class KIrControl final
 {
   public:
-    esp_err_t Initialize();
-    esp_err_t SetNightMode(bool night);
-    void Deinitialize();
+    static esp_err_t Initialize();
+    static esp_err_t SetNightMode(bool night);
+    static void Deinitialize();
 
   private:
-    bool initialized = false;
+    inline static bool isInitialized = false;
 };
 }
