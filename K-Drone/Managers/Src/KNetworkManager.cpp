@@ -8,12 +8,6 @@
 #include <cerrno>
 #include <cstring>
 
-namespace
-{
-const char *K_WIFI_SSID = "kcci603";
-const char *K_WIFI_PASSWORD = "@kcci603!";
-} // namespace
-
 namespace KDrone
 {
 KNetworkManager::~KNetworkManager()
@@ -180,6 +174,10 @@ esp_err_t KNetworkManager::SetInitWIFIConfig()
 
 esp_err_t KNetworkManager::SetWIFIConfig(const char ssid[], const char pwd[])
 {
+    if (ssid == nullptr || pwd == nullptr)
+    {
+        return ESP_ERR_INVALID_ARG;
+    }
     strncpy((char *)this->wifiConfig.sta.ssid, ssid, sizeof(this->wifiConfig.sta.ssid) - 1);
     this->wifiConfig.sta.ssid[sizeof(this->wifiConfig.sta.ssid) - 1] = '\0';
     strncpy((char *)this->wifiConfig.sta.password, pwd, sizeof(this->wifiConfig.sta.password) - 1);
@@ -282,17 +280,6 @@ esp_err_t KNetworkManager::Init()
     {
         return failInitialization(result);
     }
-    result = SetWIFIConfig(K_WIFI_SSID, K_WIFI_PASSWORD);
-    if (result != ESP_OK)
-    {
-        return failInitialization(result);
-    }
-    result = esp_wifi_set_config(WIFI_IF_STA, &this->wifiConfig);
-    if (result != ESP_OK)
-    {
-        return failInitialization(result);
-    }
-
     result = esp_wifi_start();
     if (result != ESP_OK)
     {
@@ -387,15 +374,25 @@ esp_err_t KNetworkManager::Deinit()
     return ESP_OK;
 }
 
-esp_err_t KNetworkManager::WIFIConnect()
+esp_err_t KNetworkManager::WIFIConnect(const char ssid[], const char password[])
 {
     if (!this->wifiStarted.load())
     {
         return ESP_ERR_WIFI_NOT_STARTED;
     }
 
+    esp_err_t result = SetWIFIConfig(ssid, password);
+    if (result != ESP_OK)
+    {
+        return result;
+    }
+    result = esp_wifi_set_config(WIFI_IF_STA, &this->wifiConfig);
+    if (result != ESP_OK)
+    {
+        return result;
+    }
     this->wifiDisconnectRequested.store(false);
-    const esp_err_t result = esp_wifi_connect();
+    result = esp_wifi_connect();
     if (result != ESP_OK)
     {
         return result;

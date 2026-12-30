@@ -22,7 +22,8 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
 
     esp_err_t Init() override;
     esp_err_t Deinit() override;
-    esp_err_t WIFIConnect();
+    // 널 종료 문자열을 복사해 드라이버에 설정한 뒤 비동기 연결을 요청합니다.
+    esp_err_t WIFIConnect(const char ssid[], const char password[]);
     esp_err_t WIFIDisconnect();
     bool IsWIFIConnected() const { return wifiConnected.load(); }
     bool IsIPReady() const { return wifiConnected.load() && ipReady.load(); }

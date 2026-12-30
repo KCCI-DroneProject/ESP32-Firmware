@@ -10,6 +10,8 @@
 
 namespace
 {
+const char *K_WIFI_SSID = "kcci603";
+const char *K_WIFI_PASSWORD = "@kcci603!";
 constexpr const char *K_UDP_SERVER_IP = "10.10.16.172";
 constexpr std::uint16_t K_UDP_SERVER_PORT = 9900;
 // 진행 중인 연결 시도와 겹치지 않도록 여유를 둔 간격입니다.
@@ -214,7 +216,7 @@ void KNetworkTask::Run()
             if (!manager.IsWIFIConnected() && now - lastWIFIAttempt >= K_WIFI_RETRY_INTERVAL)
             {
                 lastWIFIAttempt = now;
-                const esp_err_t result = manager.WIFIConnect();
+                const esp_err_t result = manager.WIFIConnect(K_WIFI_SSID, K_WIFI_PASSWORD);
                 if (result != ESP_OK)
                     KLOG_WARN("wifi connect request failed: %s", esp_err_to_name(result));
             }
