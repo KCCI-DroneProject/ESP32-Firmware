@@ -3,6 +3,9 @@
 #include "KFrameQueues.h"
 #include "KNetworkManager.h"
 #include "KTask.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
 
 #include "esp_err.h"
 

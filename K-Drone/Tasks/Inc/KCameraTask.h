@@ -1,6 +1,7 @@
 #pragma once
 #include "KFrameQueues.h"
 #include "KTask.h"
+#include <atomic>
 namespace KDrone
 {
 class KCameraTask final : public KTask

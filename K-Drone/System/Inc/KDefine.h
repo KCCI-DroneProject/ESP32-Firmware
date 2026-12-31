@@ -1,6 +1,8 @@
 #pragma once
 
 #include "sdkconfig.h"
+#include <cstddef>
+#include <cstdint>
 
 namespace KDrone
 {
