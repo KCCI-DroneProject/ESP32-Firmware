@@ -1,0 +1,2 @@
+# 이번 단계에서는 파티션 확인 로그를 Release에도 남깁니다.
+CONFIG_COMPILER_OPTIMIZATION_PERF=y

@@ -1,0 +1,13 @@
+CompileFlags:
+  CompilationDatabase: build/Debug
+  Remove:
+    - -fno-shrink-wrap
+    - -fstrict-volatile-bitfields
+    - -fno-tree-switch-conversion
+    - -mdisable-hardware-atomics
+
+---
+If:
+  PathMatch: K-Drone/Bootloader/.*
+CompileFlags:
+  CompilationDatabase: build/Debug/bootloader
