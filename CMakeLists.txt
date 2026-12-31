@@ -45,6 +45,14 @@ if(DEFINED COMPONENT_DIR)
     target_compile_options(${COMPONENT_LIB} PRIVATE
         "$<$<COMPILE_LANGUAGE:CXX>:-std=c++20>"
     )
+
+    # 장치들이 함께 쓰는 통신 프로토콜 라이브러리(Git 서브모듈)입니다.
+    if(NOT EXISTS "${COMPONENT_DIR}/External/Common-NetworkLib/CMakeLists.txt")
+        message(FATAL_ERROR "서브모듈이 없습니다. 'git submodule update --init'을 실행하세요.")
+    endif()
+    add_subdirectory(External/Common-NetworkLib)
+    target_link_libraries(${COMPONENT_LIB} PRIVATE KNetwork)
+
     # esp32-camera 2.1.9의 수신 일시 정지/재개 함수는 private HAL에 있습니다.
     # TODO: 카메라 컴포넌트 갱신 시 cam_stop/cam_start 동작을 다시 확인합니다.
     idf_component_get_property(camera_component_dir espressif__esp32-camera COMPONENT_DIR)

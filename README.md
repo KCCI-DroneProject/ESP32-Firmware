@@ -26,6 +26,8 @@ K-Drone/
 └── Utils/        # KLogger: 로그 매크로, KCmd: CLI 해석기
 ```
 
+패킷 정의와 직렬화는 서브모듈 `External/Common-NetworkLib`에 있습니다. 다른 장치와 함께 쓰므로 원본 저장소에서 고칩니다.
+
 의존 방향은 App → Tasks·Commands → Managers → Drivers입니다. 모듈마다 헤더는 `Inc/`, 소스는 `Src/`에 있습니다.
 
 ### 실행 흐름
@@ -45,6 +47,19 @@ K-Drone/
 Wi-Fi 연결은 Network Task가 맡습니다. 연결이 끊기면 5초 간격으로 다시 시도하고, 그동안 촬영은 멈춥니다.
 
 ## 빌드
+
+저장소를 받은 뒤 한 번만 실행합니다. 이후에는 `git pull`할 때 서브모듈도 함께 맞춰집니다.
+
+```sh
+git submodule update --init
+git config submodule.recurse true
+```
+
+`Common-NetworkLib`의 최신 커밋으로 올릴 때는 아래를 실행하고 바뀐 `External/Common-NetworkLib`를 커밋합니다.
+
+```sh
+git submodule update --remote External/Common-NetworkLib
+```
 
 ESP-IDF v5.5.6 환경(ESP-IDF PowerShell 등)에서 실행합니다.
 
@@ -118,7 +133,7 @@ K_RELEASE_COMMAND(sys, tick, "", "print uptime in ms")
 | 오프셋 | 크기 | 필드 | 내용 |
 | --- | --- | --- | --- |
 | 0 | 2 | `magic` | `0x4B43` (ASCII "KC") |
-| 2 | 2 | `messageId` | 메시지 종류. 아직 정하지 않아 항상 0 |
+| 2 | 2 | `messageId` | `0x4302` (`K_NFY_SEND_FRAME` + 받는 장치 Pi5) |
 | 4 | 4 | `payloadSize` | 오프셋 8부터 끝까지의 바이트 수 |
 | 8 | 2 | `frameId` | 프레임 번호의 하위 16비트 |
 | 10 | 1 | `chunkIndex` | 조각 번호 (0부터) |

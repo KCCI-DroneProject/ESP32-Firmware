@@ -16,6 +16,7 @@
 | `K-Drone/Drivers/` | 센서, GPIO 등 개별 부품 제어 | 자유 |
 | `K-Drone/System/` | 펌웨어 버전, `K_DEBUG` 등 공통 정의(`KDefine.h`) | 자유 |
 | `K-Drone/Utils/` | 로그(`KLogger.h`), CLI 해석기(`KCmd.h`) 등 공용 도구 | 자유 |
+| `External/Common-NetworkLib/` | 장치 공용 통신 프로토콜(Git 서브모듈). 패킷 정의와 직렬화는 여기 것을 쓴다 | 원본 저장소에서만 |
 | `sdkconfig.defaults`, `sdkconfig.release` | 공통 설정, 릴리스에서 덮어쓰는 설정 | 필요할 때만 |
 | `managed_components/`, `build*/`, `sdkconfig` | 자동 생성 (Git 제외) | 수정하지 않는다 |
 

@@ -1,11 +1,12 @@
 #include "KNetworkTask.h"
+#include "KFrameSplitter.h"
 #include "KNetworkManager.h"
 
 #include "KLogger.h"
 #include "freertos/task.h"
-#include <algorithm>
 #include <cinttypes>
-#include <cstring>
+#include <cstddef>
+#include <span>
 
 namespace
 {
@@ -33,125 +34,43 @@ esp_err_t KNetworkTask::Start(const FrameQueues &queues)
     return StartTask("network task", K_STACK_BYTES, K_PRIORITY, K_CORE_ID);
 }
 
-esp_err_t KNetworkTask::ConstructPacket(const struct Frame &frame, struct FramePacket &outPacket,
-                                        std::uint8_t chunkIndex)
+esp_err_t KNetworkTask::SendFrame(KNetworkManager &manager, const Frame &frame)
 {
-    outPacket = {};
     const FrameMetadata &metadata = frame.metadata;
     if (frame.data == nullptr || metadata.pixelFormat != PIXFORMAT_JPEG)
     {
         return ESP_ERR_INVALID_ARG;
     }
-    constexpr std::size_t K_CHUNK_CAPACITY = FramePacket::K_MAX_CHUNK_BYTES;
-    constexpr std::size_t K_MAX_FRAME_SIZE = K_CHUNK_CAPACITY * FrameHeader::K_MAX_CHUNK_COUNT;
-    if (metadata.payloadSize == 0 || metadata.payloadSize > K_MAX_FRAME_SIZE)
+
+    // JPEG를 복사하지 않고 참조하므로 프레임을 반환하기 전에 전송을 끝냅니다.
+    const KFrameSplitter splitter(KDevice::PI5, static_cast<std::uint16_t>(metadata.frameId),
+                                  std::span<const std::uint8_t>(frame.data, metadata.payloadSize));
+    const std::uint8_t chunkCount = splitter.GetChunkCount();
+    if (chunkCount == 0)
     {
         return ESP_ERR_INVALID_SIZE;
     }
 
-    FramePacket packet{};
-    FrameHeader &header = packet.header;
-    const std::size_t chunkCount = 1 + (metadata.payloadSize - 1) / K_CHUNK_CAPACITY;
-    if (chunkIndex >= chunkCount)
-    {
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    const std::size_t offset = static_cast<std::size_t>(chunkIndex) * K_CHUNK_CAPACITY;
-    header.frameId = static_cast<std::uint16_t>(metadata.frameId);
-    header.chunkIndex = chunkIndex;
-    header.chunkCount = static_cast<std::uint8_t>(chunkCount);
-    header.chunkSize = static_cast<std::uint16_t>(std::min(metadata.payloadSize - offset, K_CHUNK_CAPACITY));
-    // 공통 payload는 프레임 Header와 실제 JPEG 조각을 모두 포함합니다.
-    packet.commonHeader.payloadSize = FrameHeader::K_SERIALIZED_SIZE + header.chunkSize;
-
-    // JPEG를 복사하지 않고 요청한 조각의 시작 위치를 참조합니다.
-    packet.data = frame.data + offset;
-    outPacket = packet;
-    return ESP_OK;
-}
-
-esp_err_t KNetworkTask::SerializePacket(const FramePacket &packet, std::uint8_t *buffer, std::size_t capacity,
-                                        std::size_t &outSize)
-{
-    outSize = 0;
-    const FrameHeader &header = packet.header;
-    if (buffer == nullptr || packet.data == nullptr)
-    {
-        return ESP_ERR_INVALID_ARG;
-    }
-    if (header.chunkCount == 0 || header.chunkIndex >= header.chunkCount || header.chunkSize == 0 ||
-        header.chunkSize > FramePacket::K_MAX_CHUNK_BYTES ||
-        packet.commonHeader.payloadSize != FrameHeader::K_SERIALIZED_SIZE + header.chunkSize)
-    {
-        return ESP_ERR_INVALID_SIZE;
-    }
-    const std::size_t packetSize = KCommonHeader::K_SERIALIZED_SIZE + packet.commonHeader.payloadSize;
-    if (packetSize > capacity || packetSize > FramePacket::K_MAX_DATAGRAM_BYTES)
-    {
-        return ESP_ERR_INVALID_SIZE;
-    }
-
-    const auto write16 = [buffer](std::size_t offset, std::uint16_t value)
-    {
-        buffer[offset] = static_cast<std::uint8_t>(value >> 8);
-        buffer[offset + 1] = static_cast<std::uint8_t>(value);
-    };
-    write16(0, packet.commonHeader.magic);
-    write16(2, packet.commonHeader.messageId);
-    const std::uint32_t payloadSize = packet.commonHeader.payloadSize;
-    buffer[4] = static_cast<std::uint8_t>(payloadSize >> 24);
-    buffer[5] = static_cast<std::uint8_t>(payloadSize >> 16);
-    buffer[6] = static_cast<std::uint8_t>(payloadSize >> 8);
-    buffer[7] = static_cast<std::uint8_t>(payloadSize);
-    write16(8, header.frameId);
-    buffer[10] = header.chunkIndex;
-    buffer[11] = header.chunkCount;
-    write16(12, header.chunkSize);
-    constexpr std::size_t K_JPEG_OFFSET = KCommonHeader::K_SERIALIZED_SIZE + FrameHeader::K_SERIALIZED_SIZE;
-    std::memcpy(buffer + K_JPEG_OFFSET, packet.data, header.chunkSize);
-    outSize = packetSize;
-    return ESP_OK;
-}
-
-esp_err_t KNetworkTask::SendFrame(KNetworkManager &manager, const Frame &frame)
-{
-    FramePacket packet{};
-    esp_err_t result = ConstructPacket(frame, packet);
-    if (result != ESP_OK)
-    {
-        return result;
-    }
-    const std::uint8_t chunkCount = packet.header.chunkCount;
     for (std::uint8_t index = 0; index < chunkCount; ++index)
     {
         if (CheckStopRequested() || !manager.IsUDPReady())
         {
             return ESP_ERR_INVALID_STATE;
         }
-        if (index != 0)
+        const std::size_t packetSize = splitter.WritePacket(index, txBuffer);
+        if (packetSize == 0)
         {
-            result = ConstructPacket(frame, packet, index);
-            if (result != ESP_OK)
-            {
-                return result;
-            }
+            return ESP_ERR_INVALID_SIZE;
         }
-        std::size_t packetSize = 0;
-        result = SerializePacket(packet, txBuffer.data(), txBuffer.size(), packetSize);
-        if (result != ESP_OK)
-        {
-            return result;
-        }
-        result = manager.Send(txBuffer.data(), packetSize);
+        const esp_err_t result = manager.Send(txBuffer.data(), packetSize);
         if (result != ESP_OK)
         {
             // 일부 조각만 보낸 프레임은 수신 측에서 시간 초과 후 폐기합니다.
             return result;
         }
     }
-    KLOG_DEBUG("frame sent: id=%" PRIu32 " bytes=%zu chunks=%u", frame.metadata.frameId,
-               frame.metadata.payloadSize, static_cast<unsigned>(chunkCount));
+    KLOG_DEBUG("frame sent: id=%" PRIu32 " bytes=%zu chunks=%u", metadata.frameId, metadata.payloadSize,
+               static_cast<unsigned>(chunkCount));
     return ESP_OK;
 }
 

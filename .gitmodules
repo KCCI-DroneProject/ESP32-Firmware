@@ -1,0 +1,4 @@
+[submodule "External/Common-NetworkLib"]
+	path = External/Common-NetworkLib
+	url = https://github.com/KCCI-DroneProject/Common-NetworkLib.git
+	branch = main
