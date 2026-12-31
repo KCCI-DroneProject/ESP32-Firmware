@@ -1,5 +1,8 @@
 #pragma once
 
+#include <atomic>
+#include <cstdint>
+
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
 

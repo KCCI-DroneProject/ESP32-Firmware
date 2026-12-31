@@ -45,25 +45,6 @@ if(DEFINED COMPONENT_DIR)
     target_compile_options(${COMPONENT_LIB} PRIVATE
         "$<$<COMPILE_LANGUAGE:CXX>:-std=c++20>"
     )
-    # C++ 표준 헤더와 <unistd.h>는 각 파일에서 include하지 않고 여기에 모아 미리 컴파일합니다(PCH).
-    target_precompile_headers(${COMPONENT_LIB} PRIVATE
-        <algorithm>
-        <array>
-        <atomic>
-        <cctype>
-        <cerrno>
-        <charconv>
-        <cinttypes>
-        <cstdarg>
-        <cstddef>
-        <cstdint>
-        <cstdio>
-        <cstring>
-        <optional>
-        <string_view>
-        <type_traits>
-        <unistd.h>
-    )
     # esp32-camera 2.1.9의 수신 일시 정지/재개 함수는 private HAL에 있습니다.
     # TODO: 카메라 컴포넌트 갱신 시 cam_stop/cam_start 동작을 다시 확인합니다.
     idf_component_get_property(camera_component_dir espressif__esp32-camera COMPONENT_DIR)

@@ -1,6 +1,12 @@
 #include "KCmd.h"
 
 #include "esp_timer.h"
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <cstdarg>
+#include <cstdio>
+#include <unistd.h>
 
 namespace KDrone
 {
