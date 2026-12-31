@@ -54,6 +54,17 @@ esp_err_t KNetworkManager::UDPInit(const char *serverIp, std::uint16_t serverPor
         close(descriptor);
         return ESP_FAIL;
     }
+    // 상대가 먼저 명령을 보낼 수 있도록 수신 포트를 고정합니다. 목적지와 같은 번호를 씁니다.
+    sockaddr_in local{};
+    local.sin_family = AF_INET;
+    local.sin_port = htons(serverPort);
+    local.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (bind(descriptor, reinterpret_cast<const sockaddr *>(&local), sizeof(local)) != 0)
+    {
+        KLOG_ERROR("failed to bind UDP port %u: errno=%d", static_cast<unsigned>(serverPort), errno);
+        close(descriptor);
+        return ESP_FAIL;
+    }
     if (!this->IsIPReady())
     {
         close(descriptor);
@@ -98,6 +109,33 @@ esp_err_t KNetworkManager::Send(const std::uint8_t *data, std::size_t size)
         return ESP_FAIL;
     }
     return static_cast<std::size_t>(sent) == size ? ESP_OK : ESP_FAIL;
+}
+
+esp_err_t KNetworkManager::Receive(std::uint8_t *buffer, std::size_t capacity, std::size_t &outSize)
+{
+    outSize = 0;
+    if (buffer == nullptr || capacity == 0)
+    {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!this->HasUDPSocket())
+    {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    const ssize_t received = recv(this->udpSocket, buffer, capacity, MSG_DONTWAIT);
+    if (received < 0)
+    {
+        const int error = errno;
+        if (error == EAGAIN || error == EWOULDBLOCK)
+        {
+            return ESP_ERR_NOT_FOUND;
+        }
+        KLOG_WARN("UDP receive failed: errno=%d", error);
+        return ESP_FAIL;
+    }
+    outSize = static_cast<std::size_t>(received);
+    return ESP_OK;
 }
 
 esp_err_t KNetworkManager::UDPDeinit()

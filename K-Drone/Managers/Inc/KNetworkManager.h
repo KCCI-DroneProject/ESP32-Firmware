@@ -24,10 +24,12 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
     bool IsWIFIConnected() const { return wifiConnected.load(); }
     bool IsIPReady() const { return wifiConnected.load() && ipReady.load(); }
 
-    // UDP 함수와 상태 조회는 Network Task 하나에서 순차적으로 호출합니다.
+    // UDPInit과 Send는 Network Task에서만 호출합니다. Receive는 다른 Task에서 호출해도 됩니다.
+    // UDPDeinit은 소켓을 쓰는 Task가 모두 멈춘 뒤에 호출합니다.
     // 초기화 성공은 로컬 소켓 준비를 뜻하며 상대 프로그램의 수신을 보장하지 않습니다.
     esp_err_t UDPInit(const char *serverIp, std::uint16_t serverPort);
     esp_err_t Send(const std::uint8_t *data, std::size_t size);
+    esp_err_t Receive(std::uint8_t *buffer, std::size_t capacity, std::size_t &outSize);
     esp_err_t UDPDeinit();
     // 소켓 수명과 IP 연결 상태를 구분합니다. Wi-Fi 단절 중에도 소켓은 유지합니다.
     bool HasUDPSocket() const { return udpSocket >= 0; }
@@ -53,7 +55,7 @@ class KNetworkManager final : public KSingleton<KNetworkManager>
     // AP 연결 여부이며, IP 주소 획득 여부는 포함하지 않습니다.
     std::atomic<bool> wifiConnected{false};
     std::atomic<bool> ipReady{false};
-    int udpSocket = -1;
+    std::atomic<int> udpSocket{-1};
     sockaddr_in serverAddress{};
     // 의도적인 해제 요청 후, 해제 이벤트 처리가 끝날 때까지 true입니다.
     std::atomic<bool> wifiDisconnectRequested{false};

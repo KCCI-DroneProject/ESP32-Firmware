@@ -3,6 +3,7 @@
 #include "KCmd.h"
 #include "KDefine.h"
 #include "KNetworkManager.h"
+#include "KPacketHandler.h"
 #include "driver/gpio.h"
 #include "esp_pm.h"
 #include "freertos/task.h"
@@ -93,6 +94,7 @@ esp_err_t KApp::Run()
         char c = 0;
         while (read(STDIN_FILENO, &c, 1) == 1)
             cmd.ProcessChar(c);
+        KPacketHandler::ProcessPacket();
         KCmd::Update();
         // 단절 중에는 CLI 폴링도 줄여 연속 유휴 시간을 확보합니다.
         const bool isNetworkReady =

@@ -20,6 +20,7 @@ K-Drone/
 ├── App/          # KApp: 큐와 Task 생성, 시작·종료 순서
 ├── Tasks/        # KTask(공통 부모), KCameraTask, KNetworkTask
 ├── Commands/     # KSysCmd, KNetCmd: 터미널 CLI 명령
+├── Net/          # KPacketHandler: 받은 패킷을 messageId별 함수로 처리
 ├── Managers/     # KCameraManager, KNetworkManager (싱글턴)
 ├── Drivers/      # KLightSensor(조도 센서), KIrControl(IR 필터·LED)
 ├── Common/       # KDefine: 펌웨어 버전, 배너, 디버그 여부
@@ -28,7 +29,7 @@ K-Drone/
 
 패킷 정의와 직렬화는 서브모듈 `External/Common-NetworkLib`에 있습니다. 다른 장치와 함께 쓰므로 원본 저장소에서 고칩니다.
 
-의존 방향은 App → Tasks·Commands → Managers → Drivers입니다. 모듈마다 헤더는 `Inc/`, 소스는 `Src/`에 있습니다.
+의존 방향은 App → Tasks·Commands·Net → Managers → Drivers입니다. 모듈마다 헤더는 `Inc/`, 소스는 `Src/`에 있습니다.
 
 ### 실행 흐름
 
@@ -116,6 +117,14 @@ K_RELEASE_COMMAND(sys, tick, "", "print uptime in ms")
 `K_COMMAND` 명령은 debug 빌드에만 들어가고 release 펌웨어에서는 코드까지 빠집니다. release에도 넣을 명령은 `K_RELEASE_COMMAND`로 정의합니다. 지금은 테스트를 위해 모든 명령이 release에도 들어가 있습니다.
 
 부팅 직후 로그 레벨은 정보(3)입니다. 프레임마다 나오는 로그는 `sys log 4`로 켜고 `sys log 3`으로 끕니다. release에는 경고(2) 이하 로그만 들어 있어 레벨을 올려도 더 나오지 않습니다.
+
+## 받는 패킷
+
+ESP32는 수신 PC 포트와 같은 번호의 UDP 포트에서 패킷을 받고, `KPacketHandler`가 `messageId`에 맞는 함수를 부릅니다. 패킷을 추가할 때는 `KPacketHandler.cpp`에 `On` 함수를 만들고 `K_PACKET_ROUTES`에 한 줄 적습니다.
+
+| `messageId` | 함수 | 동작 |
+| --- | --- | --- |
+| `0x0103` (`K_REQ_COMMAND` + ESP32) | `OnCommand` | Payload의 터미널 명령 한 줄(최대 64바이트)을 실행. 출력은 USB 터미널에만 나옴 |
 
 ## 설정 위치
 

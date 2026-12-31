@@ -19,10 +19,12 @@ if(DEFINED COMPONENT_DIR)
             "K-Drone/Tasks/Src/KNetworkTask.cpp"
             "K-Drone/Utils/Src/KCmd.cpp"
             "K-Drone/Managers/Src/KNetworkManager.cpp"
+            "K-Drone/Net/Src/KPacketHandler.cpp"
         INCLUDE_DIRS
             "K-Drone/App/Inc"
             "K-Drone/Drivers/Inc"
             "K-Drone/Managers/Inc"
+            "K-Drone/Net/Inc"
             "K-Drone/Common/Inc"
             "K-Drone/Tasks/Inc"
             "K-Drone/Utils/Inc"
