@@ -22,7 +22,7 @@ K-Drone/
 ├── Commands/     # KSysCmd, KNetCmd: 터미널 CLI 명령
 ├── Managers/     # KCameraManager, KNetworkManager (싱글턴)
 ├── Drivers/      # KLightSensor(조도 센서), KIrControl(IR 필터·LED)
-├── System/       # KDefine: 펌웨어 버전, 배너, 디버그 여부
+├── Common/       # KDefine: 펌웨어 버전, 배너, 디버그 여부
 └── Utils/        # KLogger: 로그 매크로, KCmd: CLI 해석기
 ```
 
@@ -124,7 +124,7 @@ K_RELEASE_COMMAND(sys, tick, "", "print uptime in ms")
 | Wi-Fi 접속 정보 | `K-Drone/Managers/Src/KNetworkManager.cpp` |
 | 수신 PC 주소와 포트 | `K-Drone/Tasks/Src/KNetworkTask.cpp` |
 | 카메라 핀, 해상도, JPEG 품질 | `K-Drone/Managers/Src/KCameraManager.cpp` |
-| 펌웨어 버전, CLI 입력 길이와 확인 주기 | `K-Drone/System/Inc/KDefine.h` |
+| 펌웨어 버전, CLI 입력 길이와 확인 주기 | `K-Drone/Common/Inc/KDefine.h` |
 
 ## UDP 패킷 형식
 

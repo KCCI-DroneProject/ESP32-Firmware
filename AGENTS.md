@@ -14,7 +14,7 @@
 | `K-Drone/Commands/` | 터미널 CLI 명령(`KSysCmd.cpp`, `KNetCmd.cpp`). `K_COMMAND`(debug 전용)나 `K_RELEASE_COMMAND`(release에도 포함)로 정의하면 자동 등록되며, 그룹 소개는 `K_COMMAND_GROUP`으로 한 번 적는다. 헤더는 만들지 않는다 | 자유 |
 | `K-Drone/Managers/` | 카메라, 네트워크처럼 하나뿐인 자원을 관리하는 싱글턴 | 자유 |
 | `K-Drone/Drivers/` | 센서, GPIO 등 개별 부품 제어 | 자유 |
-| `K-Drone/System/` | 펌웨어 버전, `K_DEBUG` 등 공통 정의(`KDefine.h`) | 자유 |
+| `K-Drone/Common/` | 펌웨어 버전, `K_DEBUG` 등 공통 정의(`KDefine.h`) | 자유 |
 | `K-Drone/Utils/` | 로그(`KLogger.h`), CLI 해석기(`KCmd.h`) 등 공용 도구 | 자유 |
 | `External/Common-NetworkLib/` | 장치 공용 통신 프로토콜(Git 서브모듈). 패킷 정의와 직렬화는 여기 것을 쓴다 | 원본 저장소에서만 |
 | `sdkconfig.defaults`, `sdkconfig.release` | 공통 설정, 릴리스에서 덮어쓰는 설정 | 필요할 때만 |
